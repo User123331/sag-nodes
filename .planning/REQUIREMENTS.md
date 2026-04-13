@@ -9,13 +9,13 @@ Requirements for UX Polish & Data Completeness milestone. Each maps to roadmap p
 
 ### Node Budget
 
-- [ ] **BUDG-01**: Node limit slider range is 64-512 (was 10-200)
+- [x] **BUDG-01**: Node limit slider range is 64-512 (was 10-200)
 - [x] **BUDG-02**: Node limit slider value propagates to engine GraphBuilder maxNodes (not just client-side filtering)
 - [x] **BUDG-03**: Node limit toast notification shows actual configured limit, not hardcoded 150
 
 ### Navigation
 
-- [ ] **NAV-01**: Arrow key navigation uses spatial/directional mode in both main view and detail panel view (no topology-only mode when panel open)
+- [x] **NAV-01**: Arrow key navigation uses spatial/directional mode in both main view and detail panel view (no topology-only mode when panel open)
 
 ### External Links
 
@@ -24,8 +24,8 @@ Requirements for UX Polish & Data Completeness milestone. Each maps to roadmap p
 
 ### Visual Tuning
 
-- [ ] **VIS-01**: Artist label font size 2x larger, adaptive zoom scaling preserved
-- [ ] **VIS-02**: Genre outline reduced to thin border (smaller lineWidth, reduced/no shadow glow)
+- [x] **VIS-01**: Artist label font size 2x larger, adaptive zoom scaling preserved
+- [x] **VIS-02**: Genre outline reduced to thin border (smaller lineWidth, reduced/no shadow glow)
 
 ### Panel Behavior
 
@@ -36,8 +36,8 @@ Requirements for UX Polish & Data Completeness milestone. Each maps to roadmap p
 
 ### Animation Controls
 
-- [ ] **ANIM-01**: Particle animation off by default
-- [ ] **ANIM-02**: Animation toggle in control panel to enable/disable particles
+- [x] **ANIM-01**: Particle animation off by default
+- [x] **ANIM-02**: Animation toggle in control panel to enable/disable particles
 
 ## v1.0 Requirements (Complete)
 
@@ -92,20 +92,20 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BUDG-01 | Phase 9 | Pending |
+| BUDG-01 | Phase 9 | Complete |
 | BUDG-02 | Phase 8 | Complete |
 | BUDG-03 | Phase 8 | Complete |
-| NAV-01 | Phase 9 | Pending |
+| NAV-01 | Phase 9 | Complete |
 | LINK-01 | Phase 8 | Complete |
 | LINK-02 | Phase 10 | Pending |
-| VIS-01 | Phase 9 | Pending |
-| VIS-02 | Phase 9 | Pending |
+| VIS-01 | Phase 9 | Complete |
+| VIS-02 | Phase 9 | Complete |
 | PANL-01 | Phase 10 | Pending |
 | PANL-02 | Phase 10 | Pending |
 | PANL-03 | Phase 10 | Pending |
 | PANL-04 | Phase 10 | Pending |
-| ANIM-01 | Phase 9 | Pending |
-| ANIM-02 | Phase 9 | Pending |
+| ANIM-01 | Phase 9 | Complete |
+| ANIM-02 | Phase 9 | Complete | |
 
 **Coverage:**
 - v1.1 requirements: 14 total

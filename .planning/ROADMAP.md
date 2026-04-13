@@ -183,11 +183,10 @@ Plans:
   3. Artist name labels on nodes are visibly larger than before with text remaining legible and properly scaled at all zoom levels
   4. Genre outline rings around nodes are thin and subtle (reduced lineWidth and no/minimal shadow glow) compared to the previous thick neon rings
   5. Particle animation is off when the graph first loads; a toggle in the control panel turns particles on or off at any time
-**Plans**: TBD
+**Plans:** 1 plan
 
 Plans:
-- [ ] 09-01: Slider range update, spatial arrow nav override, label size increase, genre ring thinning
-- [ ] 09-02: Particle toggle (off by default) in ControlPanel and GraphCanvas
+- [x] 09-01-PLAN.md — Store, controls, and canvas rendering overhaul (BUDG-01, NAV-01, VIS-01, VIS-02, ANIM-01, ANIM-02)
 
 ### Phase 10: Panel Overhaul
 **Goal**: Both side panels have manual collapse/expand controls with useful minimized states, and the detail panel surfaces all external links from engine metadata
@@ -219,5 +218,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 6. Genre Coloring Pipeline | v1.0 | 2/2 | Complete | 2026-03-17 |
 | 7. Visual Polish & Animations | v1.0 | 4/4 | Complete | 2026-03-18 |
 | 8. Engine Data Wiring | 1/1 | Complete   | 2026-03-20 | - |
-| 9. Graph Rendering & Controls | v1.1 | 0/2 | Not started | - |
+| 9. Graph Rendering & Controls | v1.1 | 1/1 | Complete | 2026-04-13 |
 | 10. Panel Overhaul | v1.1 | 0/2 | Not started | - |

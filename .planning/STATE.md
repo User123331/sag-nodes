@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: UX Polish & Data Completeness
 status: planning
-stopped_at: Completed 08-01-PLAN.md
-last_updated: "2026-03-20T02:40:42.996Z"
-last_activity: 2026-03-19 -- Roadmap created for v1.1 milestone
+stopped_at: Completed 09-01-PLAN.md
+last_updated: "2026-04-13T10:58:00Z"
+last_activity: 2026-04-13 -- Completed 09-01-PLAN.md
 progress:
   total_phases: 3
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
+  completed_phases: 2
+  total_plans: 2
+  completed_plans: 2
   percent: 0
 ---
 
@@ -21,26 +21,26 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-19)
 
 **Core value:** Anyone can type an artist name and instantly explore their relational neighborhood as a rich, interactive graph with cross-platform metadata depth.
-**Current focus:** v1.1 UX Polish & Data Completeness -- Phase 8 ready to plan
+**Current focus:** v1.1 UX Polish & Data Completeness -- Phase 9 in progress
 
 ## Current Position
 
-Phase: 8 of 10 (Engine Data Wiring)
-Plan: 0 of 1 in current phase
-Status: Ready to plan
-Last activity: 2026-03-19 -- Roadmap created for v1.1 milestone
+Phase: 9 of 10 (Graph Rendering & Controls)
+Plan: 1 of 1 in current phase
+Status: Complete
+Last activity: 2026-04-13 -- Completed 09-01-PLAN.md
 
-Progress: [░░░░░░░░░░] 0% (0/5 plans)
+Progress: [██████████] 100% (1/1 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 21
-- Average duration: 7.5 min
-- Total execution time: ~2.6 hours
+- Total plans completed: 24
+- Average duration: 7.3 min
+- Total execution time: ~2.9 hours
 
 **Recent Trend:**
-- Last 5 plans: 20, 6, 4, 3, 2 min
+- Last 5 plans: 6, 4, 3, 2, 4 min
 - Trend: Variable (gap closure plans faster than feature plans)
 
 *Updated after each plan completion*
@@ -62,6 +62,9 @@ Recent decisions affecting current work:
 - [v1.1 Research]: Right panel has no minimized view; needs icon-to-reopen + summary content
 - [Phase 08]: enrichTagsForNodes restructured: single if(result.ok) with two inner blocks so externalUrls populates independently of tags
 - [Phase 08]: initEngine called before every explore/expand to re-create engine with current slider nodeLimit value
+- [Phase 09]: Arrow keys always use spatial findNearestInDirection regardless of selection state (NAV-01)
+- [Phase 09]: Genre rings are simple thin strokes without shadow/glow for cleaner visual (VIS-02)
+- [Phase 09]: Particle fade uses ref-synced timestamp pattern to avoid stale closures
 
 ### Pending Todos
 
@@ -73,6 +76,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-20T02:39:40.107Z
-Stopped at: Completed 08-01-PLAN.md
+Last session: 2026-04-13T10:58:00Z
+Stopped at: Completed 09-01-PLAN.md
 Resume file: None
