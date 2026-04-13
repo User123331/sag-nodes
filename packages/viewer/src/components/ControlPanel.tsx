@@ -1,5 +1,6 @@
 import { useRef, useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { toast } from 'sonner';
 import { useGraphStore } from '../store/index.js';
 import type { ProviderId } from '@similar-artists-graph/engine';
 import { buildJsonExport, downloadJson } from '../utils/exportJson.js';
@@ -37,6 +38,7 @@ export function ControlPanel() {
     nodeLimit,
     layoutMode,
     isSidebarExpanded,
+    particlesEnabled,
   } = useGraphStore(
     useShallow(s => ({
       nodes: s.nodes,
@@ -50,6 +52,7 @@ export function ControlPanel() {
       nodeLimit: s.nodeLimit,
       layoutMode: s.layoutMode,
       isSidebarExpanded: s.isSidebarExpanded,
+      particlesEnabled: s.particlesEnabled,
     }))
   );
 
@@ -61,6 +64,7 @@ export function ControlPanel() {
   const resetControls = useGraphStore(s => s.resetControls);
   const clearGraph = useGraphStore(s => s.clearGraph);
   const selectNode = useGraphStore(s => s.selectNode);
+  const toggleParticlesEnabled = useGraphStore(s => s.toggleParticlesEnabled);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -234,13 +238,39 @@ export function ControlPanel() {
               </div>
               <input
                 type="range"
-                min={10}
-                max={200}
-                step={10}
+                min={64}
+                max={512}
+                step={1}
                 value={nodeLimit}
                 onChange={e => setNodeLimit(Number(e.target.value))}
                 className="control-range"
+                list="node-limit-marks"
               />
+              <datalist id="node-limit-marks">
+                <option value="64" />
+                <option value="128" />
+                <option value="256" />
+                <option value="512" />
+              </datalist>
+            </div>
+
+            {/* Particle animation toggle */}
+            <div className="control-slider">
+              <div className="control-slider-header">
+                <span className="control-slider-label">Particles</span>
+              </div>
+              <button
+                className={`provider-toggle${particlesEnabled ? ' provider-toggle--on' : ''}`}
+                onClick={() => {
+                  toggleParticlesEnabled();
+                  toast(particlesEnabled ? 'Particles off' : 'Particles on', { duration: 2000 });
+                }}
+                aria-label={`${particlesEnabled ? 'Disable' : 'Enable'} particles`}
+                role="switch"
+                aria-checked={particlesEnabled}
+              >
+                <span className="provider-toggle-thumb" />
+              </button>
             </div>
           </div>
 
