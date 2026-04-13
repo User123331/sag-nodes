@@ -1,5 +1,5 @@
 ---
-status: complete
+status: partial
 phase: 09-graph-rendering-and-controls
 source: [ROADMAP.md success criteria, 09-01 commit messages]
 started: 2026-04-13T00:00:00Z
@@ -43,12 +43,24 @@ result: pass
 
 ## Summary
 
-total: 7
+total: 8
 passed: 7
-issues: 0
+issues: 1
 pending: 0
 skipped: 0
 
+## Additional Issues
+
+### 8. Node Expansion Failure
+reported: "expanding upon a new node, it just rejects totally, says 'Expansion failed. Try again.'"
+severity: blocker
+
 ## Gaps
 
-[none yet]
+- truth: "Clicking an unexpanded node to expand it should load and display its similar artists in the graph"
+  status: failed
+  reason: "User reported: expanding upon a new node, it just rejects totally, says 'Expansion failed. Try again.'"
+  severity: blocker
+  test: 8
+  artifacts: []
+  missing: []
