@@ -544,7 +544,7 @@ export function GraphCanvas() {
     // else globalScale < 1: only seed (handled above)
 
     if (showLabel) {
-      const fontSize = 20 / globalScale; // 2x size, ~20px screen-space (VIS-01)
+      const fontSize = 10 / globalScale; // ~10px screen-space (VIS-01)
       ctx.font = isSelected
         ? `bold ${fontSize}px ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace`
         : `${fontSize}px ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace`;
