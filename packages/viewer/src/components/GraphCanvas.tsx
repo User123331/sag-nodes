@@ -12,7 +12,7 @@ import { genreColor, NO_GENRE_COLOR } from '../utils/genreCluster.js';
 import { nodeRadius } from '../utils/nodeSize.js';
 import { filterByDepth, filterByProviders, filterByNodeLimit } from '../utils/providerFilter.js';
 import { findNearestInDirection, getConnectedNeighbors } from '../utils/keyboardNav.js';
-import { clamp, lerp, fract, BLOOM_DURATION_MS, EDGE_GROW_DURATION_MS, RIPPLE_DURATION_MS, RIPPLE_MAX_RADIUS, PARTICLE_RADIUS, PARTICLE_SKIP_SCALE } from '../utils/animationMath.js';
+import { clamp, lerp, fract, BLOOM_DURATION_MS, EDGE_GROW_DURATION_MS, RIPPLE_DURATION_MS, RIPPLE_MAX_RADIUS, PARTICLE_RADIUS, PARTICLE_SKIP_SCALE, PARTICLE_FADE_MS } from '../utils/animationMath.js';
 import type { ProviderId } from '@similar-artists-graph/engine';
 import './GraphCanvas.css';
 
@@ -45,13 +45,14 @@ export function GraphCanvas() {
   );
 
   // Control state
-  const { maxDepth, nodeLimit, enabledProviders, layoutMode, isSidebarExpanded } = useGraphStore(
+  const { maxDepth, nodeLimit, enabledProviders, layoutMode, isSidebarExpanded, particlesEnabled } = useGraphStore(
     useShallow(s => ({
       maxDepth: s.maxDepth,
       nodeLimit: s.nodeLimit,
       enabledProviders: s.enabledProviders,
       layoutMode: s.layoutMode,
       isSidebarExpanded: s.isSidebarExpanded,
+      particlesEnabled: s.particlesEnabled,
     }))
   );
 
@@ -84,6 +85,7 @@ export function GraphCanvas() {
   const setProviderStatus = useGraphStore(s => s.setProviderStatus);
   const setProviderFetching = useGraphStore(s => s.setProviderFetching);
   const setProviderCooldown = useGraphStore(s => s.setProviderCooldown);
+  const toggleParticlesEnabled = useGraphStore(s => s.toggleParticlesEnabled);
 
   // Refs to avoid stale closures in canvas callbacks
   const nodeLimitRef = useRef(nodeLimit);
@@ -98,6 +100,8 @@ export function GraphCanvas() {
   const neighborCycleIndexRef = useRef<number>(0);
   const enabledProvidersRef = useRef(enabledProviders);
   const cooldownTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const particlesEnabledRef = useRef(particlesEnabled);
+  const particleFadeStartRef = useRef<number>(0); // timestamp of last toggle
 
   // Neighbor mbids ref: set of mbids connected to the currently selected node
   const neighborMbidsRef = useRef<Set<string>>(new Set());
@@ -132,6 +136,8 @@ export function GraphCanvas() {
   useEffect(() => { focusedNodeMbidRef.current = focusedNodeMbid; }, [focusedNodeMbid]);
   useEffect(() => { isShortcutOverlayOpenRef.current = isShortcutOverlayOpen; }, [isShortcutOverlayOpen]);
   useEffect(() => { enabledProvidersRef.current = enabledProviders; }, [enabledProviders]);
+  useEffect(() => { particlesEnabledRef.current = particlesEnabled; }, [particlesEnabled]);
+  useEffect(() => { particleFadeStartRef.current = Date.now(); }, [particlesEnabled]);
 
   // Cleanup cooldown timers on unmount
   useEffect(() => {
@@ -360,41 +366,30 @@ export function GraphCanvas() {
 
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        const selected = selectedNodeRef.current;
+        // Always use spatial mode — find nearest node in pressed direction (NAV-01)
+        const originMbid = selectedNodeRef.current?.mbid ?? focusedNodeMbidRef.current;
+        const originNode = originMbid !== null
+          ? currentNodes.find(n => n.mbid === originMbid) ?? null
+          : null;
 
-        if (selected !== null) {
-          // Topology mode: cycle through connected neighbors when a node is selected
-          const neighbors = getConnectedNeighbors(selected.mbid, linksRef.current, currentNodes);
-          if (neighbors.length === 0) return;
-
-          const isForward = e.key === 'ArrowRight' || e.key === 'ArrowDown';
-          const delta = isForward ? 1 : -1;
-          const nextIdx = ((neighborCycleIndexRef.current + delta) + neighbors.length) % neighbors.length;
-          neighborCycleIndexRef.current = nextIdx;
-          const neighborNode = neighbors[nextIdx];
-          if (neighborNode) {
-            selectNode(neighborNode);
-            setFocusedNode(neighborNode.mbid);
+        if (!originNode) {
+          // No origin: focus the first node
+          if (currentNodes.length > 0) {
+            setFocusedNode(currentNodes[0]!.mbid);
           }
-        } else {
-          // Spatial mode: find nearest node in direction when nothing is selected
-          const currentMbid = focusedNodeMbidRef.current;
-          const focusedNode = currentMbid !== null ? currentNodes.find(n => n.mbid === currentMbid) ?? null : null;
-          if (!focusedNode) {
-            // Focus the first node
-            if (currentNodes.length > 0) {
-              const first = currentNodes[0];
-              if (first) setFocusedNode(first.mbid);
-            }
-            return;
-          }
-          const nearest = findNearestInDirection(
-            focusedNode,
-            currentNodes,
-            e.key as 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
-          );
-          if (nearest) setFocusedNode(nearest.mbid);
+          return;
         }
+
+        const nearest = findNearestInDirection(
+          originNode,
+          currentNodes,
+          e.key as 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
+        );
+        if (nearest) {
+          selectNode(nearest);
+          setFocusedNode(nearest.mbid);
+        }
+        // If nearest is null: stay put (no wrapping)
 
       } else if (e.key === 'Enter') {
         const currentMbid = focusedNodeMbidRef.current;
@@ -494,19 +489,13 @@ export function GraphCanvas() {
       ? genreColor(node.tags)
       : NO_GENRE_COLOR;
 
+    // Genre ring: thin border, no glow (VIS-02)
     if (genreRingColor !== NO_GENRE_COLOR) {
-      ctx.save();
-      ctx.shadowColor = genreRingColor;
-      ctx.shadowBlur = 3;
-      if (hasSelection && !isSelected) {
-        ctx.globalAlpha = 0.3;
-      }
       ctx.beginPath();
       ctx.arc(x, y, radius + 1, 0, 2 * Math.PI);
       ctx.strokeStyle = genreRingColor;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2; // thin border proportional to node (world-space)
       ctx.stroke();
-      ctx.restore();
     }
 
     // Seed ring: white 2px
@@ -555,15 +544,17 @@ export function GraphCanvas() {
     // else globalScale < 1: only seed (handled above)
 
     if (showLabel) {
-      const fontSize = 10 / globalScale; // fixed ~10px screen-space
-      ctx.font = `${fontSize}px ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace`;
+      const fontSize = 20 / globalScale; // 2x size, ~20px screen-space (VIS-01)
+      ctx.font = isSelected
+        ? `bold ${fontSize}px ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace`
+        : `${fontSize}px ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace`;
       ctx.fillStyle = '#f5f5f5';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.globalAlpha = hasSelection && isNeighbor ? 0.7 : hasSelection && !isSelected ? 0.3 : 1.0;
       // Text shadow for readability: draw text in black offset, then white on top
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2 / globalScale;
+      ctx.lineWidth = 3 / globalScale; // slightly thicker stroke for 2x font (VIS-01)
       ctx.strokeText(node.name, x, y + radius + 2);
       ctx.fillText(node.name, x, y + radius + 2);
       ctx.globalAlpha = 1.0;
@@ -625,11 +616,19 @@ export function GraphCanvas() {
     // Dim particles when selection active and edge not connected
     if (selected !== null && !connectedToSelected) return;
 
+    // Particle toggle with fade transition (ANIM-01, ANIM-02)
+    const nowFade = Date.now();
+    const fadeElapsed = nowFade - particleFadeStartRef.current;
+    const particleOpacity = particlesEnabledRef.current
+      ? Math.min(1, fadeElapsed / PARTICLE_FADE_MS)    // fade in
+      : Math.max(0, 1 - fadeElapsed / PARTICLE_FADE_MS); // fade out
+    if (particleOpacity <= 0) return; // fully faded out, skip rendering
+
     const count = link.fusedScore > 0.6 ? 3 : link.fusedScore > 0.3 ? 2 : 1;
     const cycleDuration = 2500; // uniform speed for all particles
     const now = Date.now();
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.8 * particleOpacity})`;
 
     for (let i = 0; i < count; i++) {
       const phaseOffset = i / count;
