@@ -12,6 +12,7 @@ export interface ControlSlice {
   nodeLimit: number;
   layoutMode: 'force' | 'radial' | 'cluster';
   isSidebarExpanded: boolean;
+  particlesEnabled: boolean;
   toggleProvider: (id: ProviderId) => void;
   setProviderStatus: (id: ProviderId, status: 'active' | 'rate-limited' | 'erroring') => void;
   setProviderFetching: (id: ProviderId, v: boolean) => void;
@@ -20,6 +21,7 @@ export interface ControlSlice {
   setNodeLimit: (n: number) => void;
   setLayoutMode: (mode: 'force' | 'radial' | 'cluster') => void;
   setSidebarExpanded: (v: boolean) => void;
+  toggleParticlesEnabled: () => void;
   resetControls: () => void;
 }
 
@@ -29,9 +31,10 @@ export const createControlSlice: StateCreator<ControlSlice> = (set) => ({
   providerCooldownEndsAt: {},
   providerIsFetching: {},
   maxDepth: 3,
-  nodeLimit: 150,
+  nodeLimit: 256,
   layoutMode: 'force',
   isSidebarExpanded: false,
+  particlesEnabled: false,
 
   toggleProvider: (id) => set((state) => {
     const next = new Set(state.enabledProviders);
@@ -59,13 +62,17 @@ export const createControlSlice: StateCreator<ControlSlice> = (set) => ({
   setNodeLimit: (n) => set({ nodeLimit: n }),
   setLayoutMode: (mode) => set({ layoutMode: mode }),
   setSidebarExpanded: (v) => set({ isSidebarExpanded: v }),
+  toggleParticlesEnabled: () => set((state) => ({
+    particlesEnabled: !state.particlesEnabled,
+  })),
 
   resetControls: () => set({
     enabledProviders: new Set(ALL_PROVIDERS),
     providerCooldownEndsAt: {},
     maxDepth: 3,
-    nodeLimit: 150,
+    nodeLimit: 256,
     layoutMode: 'force',
     isSidebarExpanded: false,
+    particlesEnabled: false,
   }),
 });

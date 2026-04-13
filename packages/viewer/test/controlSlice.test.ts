@@ -17,6 +17,7 @@ describe('controlSlice', () => {
     expect(enabledProviders.has('tastedive')).toBe(true);
     expect(enabledProviders.has('spotify')).toBe(true);
     expect(enabledProviders.size).toBe(6);
+    expect(store.getState().particlesEnabled).toBe(false);
   });
 
   it('toggleProvider removes provider from set', () => {
@@ -40,8 +41,8 @@ describe('controlSlice', () => {
 
   it('setNodeLimit updates nodeLimit', () => {
     const store = makeStore();
-    store.getState().setNodeLimit(50);
-    expect(store.getState().nodeLimit).toBe(50);
+    store.getState().setNodeLimit(128);
+    expect(store.getState().nodeLimit).toBe(128);
   });
 
   it('setLayoutMode updates layoutMode', () => {
@@ -73,9 +74,10 @@ describe('controlSlice', () => {
 
     const state = store.getState();
     expect(state.maxDepth).toBe(3);
-    expect(state.nodeLimit).toBe(150);
+    expect(state.nodeLimit).toBe(256);
     expect(state.layoutMode).toBe('force');
     expect(state.isSidebarExpanded).toBe(false);
+    expect(state.particlesEnabled).toBe(false);
     expect(state.enabledProviders.size).toBe(6);
     expect(state.enabledProviders.has('lastfm')).toBe(true);
   });
@@ -97,5 +99,23 @@ describe('controlSlice', () => {
     const endsAt = Date.now() + 5000;
     store.getState().setProviderCooldown('lastfm', endsAt);
     expect(store.getState().providerCooldownEndsAt['lastfm']).toBe(endsAt);
+  });
+
+  it('toggleParticlesEnabled toggles particlesEnabled', () => {
+    const store = makeStore();
+    expect(store.getState().particlesEnabled).toBe(false);
+    store.getState().toggleParticlesEnabled();
+    expect(store.getState().particlesEnabled).toBe(true);
+    store.getState().toggleParticlesEnabled();
+    expect(store.getState().particlesEnabled).toBe(false);
+  });
+
+  it('resetControls resets particlesEnabled to false and nodeLimit to 256', () => {
+    const store = makeStore();
+    store.getState().toggleParticlesEnabled();
+    store.getState().setNodeLimit(100);
+    store.getState().resetControls();
+    expect(store.getState().particlesEnabled).toBe(false);
+    expect(store.getState().nodeLimit).toBe(256);
   });
 });

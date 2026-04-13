@@ -20,3 +20,4 @@ export const RIPPLE_DURATION_MS = 600;
 export const RIPPLE_MAX_RADIUS = 80;
 export const PARTICLE_RADIUS = 0.25;
 export const PARTICLE_SKIP_SCALE = 0.15;
+export const PARTICLE_FADE_MS = 300;

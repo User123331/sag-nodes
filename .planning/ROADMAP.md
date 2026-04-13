@@ -218,6 +218,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 5. Fix Integration Wiring | v1.0 | 2/2 | Complete | 2026-03-17 |
 | 6. Genre Coloring Pipeline | v1.0 | 2/2 | Complete | 2026-03-17 |
 | 7. Visual Polish & Animations | v1.0 | 4/4 | Complete | 2026-03-18 |
-| 8. Engine Data Wiring | v1.1 | 0/1 | Not started | - |
+| 8. Engine Data Wiring | 1/1 | Complete   | 2026-03-20 | - |
 | 9. Graph Rendering & Controls | v1.1 | 0/2 | Not started | - |
 | 10. Panel Overhaul | v1.1 | 0/2 | Not started | - |

@@ -10,8 +10,8 @@ Requirements for UX Polish & Data Completeness milestone. Each maps to roadmap p
 ### Node Budget
 
 - [ ] **BUDG-01**: Node limit slider range is 64-512 (was 10-200)
-- [ ] **BUDG-02**: Node limit slider value propagates to engine GraphBuilder maxNodes (not just client-side filtering)
-- [ ] **BUDG-03**: Node limit toast notification shows actual configured limit, not hardcoded 150
+- [x] **BUDG-02**: Node limit slider value propagates to engine GraphBuilder maxNodes (not just client-side filtering)
+- [x] **BUDG-03**: Node limit toast notification shows actual configured limit, not hardcoded 150
 
 ### Navigation
 
@@ -19,7 +19,7 @@ Requirements for UX Polish & Data Completeness milestone. Each maps to roadmap p
 
 ### External Links
 
-- [ ] **LINK-01**: Engine stores MusicBrainz external URLs (Spotify, Deezer, YouTube, ListenBrainz, etc.) in ArtistNode metadata
+- [x] **LINK-01**: Engine stores MusicBrainz external URLs (Spotify, Deezer, YouTube, ListenBrainz, etc.) in ArtistNode metadata
 - [ ] **LINK-02**: Detail panel renders all available external links from stored metadata
 
 ### Visual Tuning
@@ -93,10 +93,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | BUDG-01 | Phase 9 | Pending |
-| BUDG-02 | Phase 8 | Pending |
-| BUDG-03 | Phase 8 | Pending |
+| BUDG-02 | Phase 8 | Complete |
+| BUDG-03 | Phase 8 | Complete |
 | NAV-01 | Phase 9 | Pending |
-| LINK-01 | Phase 8 | Pending |
+| LINK-01 | Phase 8 | Complete |
 | LINK-02 | Phase 10 | Pending |
 | VIS-01 | Phase 9 | Pending |
 | VIS-02 | Phase 9 | Pending |
