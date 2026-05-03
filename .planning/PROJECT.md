@@ -10,21 +10,21 @@ Anyone can type an artist name and instantly explore their relational neighborho
 
 ## Requirements
 
-## Current Milestone: v1.1 UX Polish & Data Completeness
+## Current Milestone: v1.3 Expansion Reliability & Diagnostics (Complete)
 
-**Goal:** Fix UX friction (node limits, navigation, panel behavior) and surface all available cross-platform data that's already being fetched but not displayed.
+**Goal:** Identify and repair the expansion path that surfaces `Expansion failed. Try again.`, especially detail-panel expansion of selected nodes whose IDs are not valid MBIDs or no longer match the engine's internal graph.
 
 **Target features:**
-- Node limit slider wired to engine (64–512 range)
-- Spatial arrow key navigation in both views
-- Full external links from MusicBrainz relations
-- Larger artist labels, thinner genre outlines
-- Manual panel collapse with minimized views
-- Particle animation toggle (off by default)
+- Deterministic reproduction and tests for detail-panel expansion failures
+- Shared expansion error classification for invalid IDs, stale graph state, provider failures, and unexpected exceptions
+- Clear user-facing messages instead of the generic detail-panel failure toast
+- Explicit expandability policy for provider nodes without canonical MBIDs, including Last.fm fallback name IDs
+- Consistent DetailPanel and GraphCanvas expansion behavior
+- Regression coverage for valid MBID expansion, non-MBID nodes, stale selections, and provider failures
 
 ### Validated
 
-<!-- Shipped and confirmed valuable in v1.0 -->
+<!-- Shipped and confirmed valuable in previous milestones -->
 
 - ✓ Multi-provider data fetching (ListenBrainz, MusicBrainz, Last.fm, Deezer, TasteDive) — v1.0
 - ✓ Spotify provider (optional credential-based fallback, dev mode only) — v1.0
@@ -43,19 +43,30 @@ Anyone can type an artist name and instantly explore their relational neighborho
 - ✓ Node sizing by popularity, coloring by genre cluster — v1.0
 - ✓ Edge thickness/opacity by similarity strength — v1.0
 - ✓ 200+ node performance without lag (Canvas/WebGL rendering) — v1.0
+- ✓ Node limit slider controls engine budget, not only viewer filtering — v1.1
+- ✓ Spatial arrow navigation works in main and detail-panel views — v1.1
+- ✓ MusicBrainz external URLs flow into detail-panel links — v1.1
+- ✓ Manual left/right panel collapse with useful minimized states — v1.1
+- ✓ Particle animation is off by default and toggleable — v1.1
+- ✓ API request errors are classified, retried, timed out, and surfaced without raw internal error strings — v1.2
+- ✓ Provider rate limits use real cooldown metadata where available, including `Retry-After` and ListenBrainz `X-RateLimit-Reset-In` — v1.2
+- ✓ Search and expansion degrade to partial results when one provider fails or returns no data — v1.2
+- ✓ Deezer/proxy and browser request failures have explicit handling rather than generic graph failures — v1.2
+- ✓ Provider status UI shows fetching, active, no-data, rate-limited, erroring, and retry/recovery states — v1.2
+- ✓ Graph-first UI refresh covers search, panels, controls, graph chrome, loading, empty, and error states — v1.2
+- ✓ Regression coverage includes provider error fixtures, request queue edge cases, viewer recovery helpers, typecheck, tests, and production build — v1.2
+- ✓ DetailPanel and GraphCanvas share expansion failure diagnostics instead of generic expansion failure copy — v1.3
+- ✓ Expansion preflight distinguishes missing MBID, stale graph state, provider failure, and unexpected exceptions — v1.3
+- ✓ Last.fm fallback name IDs are excluded from expandable graph state — v1.3
+- ✓ DetailPanel disables expansion for non-expandable selected nodes and graph reset/replacement clears stale selection state — v1.3
 
 ### Active
 
-<!-- Current scope: v1.1 UX Polish & Data Completeness -->
+<!-- Current scope complete; next active scope not selected yet. -->
 
-- [ ] Node limit slider controls engine budget (64–512), not just client-side filtering
-- [ ] Arrow key navigation uses spatial mode in both main view and detail panel view
-- [ ] External links populated from all providers (MusicBrainz relations → Deezer, Spotify, YouTube, ListenBrainz, etc.)
-- [ ] Artist label font size 2x larger with adaptive zoom scaling preserved
-- [ ] Left panel: manual (x) toggle instead of auto-collapse, keep minimized view
-- [ ] Right panel: minimized view with icon to reopen, node count + artist list when no selection
-- [ ] Genre outline reduced to thin border (smaller lineWidth, reduced shadow)
-- [ ] Particle animation off by default, toggleable in control panel
+- [x] Diagnose why right-panel expansion maps all failures to `Expansion failed. Try again.`
+- [x] Prevent expected non-expandable graph nodes from invoking the generic expansion failure path.
+- [x] Repair valid detail-panel expansion so it matches graph double-click behavior and reports actionable errors.
 
 
 ### Out of Scope
@@ -74,7 +85,10 @@ Anyone can type an artist name and instantly explore their relational neighborho
 - No open-source alternative exists for interactive artist graph exploration. Existing tools (Chartmetric $160+/mo, Songstats) are expensive and opaque.
 - The engine will eventually be consumed by a private Next.js-based paid music analytics dashboard. Architecture must support SSR compatibility, API route integration, and theming override.
 - Target users: indie artists, small managers/labels, music data enthusiasts, developers building music apps, researchers.
-- Research needed on what Spotify data is still accessible publicly without extended access.
+- Current build already has a request queue, provider status, and partial warning plumbing, but v1.2 research found gaps: `SearchBar` creates a MusicBrainz queue at 5 req/sec, `RequestQueue` does not honor parsed retry delays, provider warnings lose structured retry/cooldown metadata, and UI toasts expose raw error kinds.
+- Official API docs confirm that MusicBrainz requires no more than 1 request/sec with a meaningful User-Agent, ListenBrainz exposes rate-limit response headers, Spotify uses 429 with `Retry-After`, and fetch resolves normally on HTTP errors unless callers inspect `Response.ok`.
+- v1.3 investigation found the exact toast string only in `DetailPanel.handleExpand`. That path called `engine.expand(selectedNode.mbid)` and collapsed every `err` result or thrown exception into `Expansion failed. Try again.`. `Engine.expand` rejects non-UUID MBIDs and nodes absent from the engine's internal graph before provider calls begin. Last.fm could emit `artist.name` as the similarity ID when a response had no valid MBID, so a visible graph node could be selected even though the expansion API rejected it.
+- v1.3 repair keeps canonical MusicBrainz UUID MBIDs as the expansion contract, filters Last.fm fallback name IDs out of expandable graph state, exposes `Engine.canExpand`, and guards both DetailPanel and GraphCanvas expansion through shared diagnostics.
 
 ## Constraints
 
@@ -102,6 +116,10 @@ Anyone can type an artist name and instantly explore their relational neighborho
 | Spotify related artists already wired | Endpoint works but restricted to dev mode (5 users) — keep as optional fallback | ✓ Good |
 | Vite for viewer, tsup for engine | Vite = fast HMR for viewer; tsup = ESM+CJS for library | — Pending |
 | Vitest for testing | Aligned with Vite ecosystem | — Pending |
+| v1.2 prioritizes API reliability before visual refresh | Most user-visible failures are request/provider failures; polish should happen after errors are classified and recoverable | ✓ Good |
+| Provider failures are normal partial-data states | Multi-provider graph should remain useful when one provider is down, rate-limited, missing data, or blocked by browser policy | ✓ Good |
+| Modern UI remains graph-first and operational | The viewer is a data exploration tool, not a landing page; improvements should make scanning, recovery, and repeated use faster | ✓ Good |
+| Expansion requires canonical identity or explicit non-expandable state | The engine's expansion contract accepts MBID graph nodes, but providers can surface similarity entries without MBIDs; the UI must not offer opaque expansion failure for expected identity gaps | ✓ Good |
 
 ---
-*Last updated: 2026-03-19 after milestone v1.1 start*
+*Last updated: 2026-05-03 after milestone v1.3 execution*

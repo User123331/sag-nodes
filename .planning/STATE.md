@@ -1,46 +1,48 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.1
-milestone_name: UX Polish & Data Completeness
-status: planning
-stopped_at: Completed 09-01-PLAN.md
-last_updated: "2026-04-13T10:58:00Z"
-last_activity: 2026-04-13 -- Completed 09-01-PLAN.md
+milestone: v1.3
+milestone_name: Expansion Reliability & Diagnostics
+status: complete
+stopped_at: Completed milestone v1.3; lifecycle audit recorded
+last_updated: "2026-05-03T05:01:30.000+07:00"
+last_activity: 2026-05-03 -- Completed v1.3 Expansion Reliability & Diagnostics
 progress:
-  total_phases: 3
-  completed_phases: 2
-  total_plans: 2
-  completed_plans: 2
-  percent: 0
+  total_phases: 17
+  completed_phases: 17
+  total_plans: 31
+  completed_plans: 31
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-19)
+See: .planning/PROJECT.md (updated 2026-05-03)
 
 **Core value:** Anyone can type an artist name and instantly explore their relational neighborhood as a rich, interactive graph with cross-platform metadata depth.
-**Current focus:** v1.1 UX Polish & Data Completeness -- Phase 9 in progress
+**Current focus:** v1.3 Expansion Reliability & Diagnostics complete
 
 ## Current Position
 
-Phase: 9 of 10 (Graph Rendering & Controls)
+Phase: 17 of 17 (Expansion Eligibility & Repair)
 Plan: 1 of 1 in current phase
 Status: Complete
-Last activity: 2026-04-13 -- Completed 09-01-PLAN.md
+Last activity: 2026-05-03 -- Completed v1.3 Expansion Reliability & Diagnostics
 
-Progress: [██████████] 100% (1/1 plans)
+Progress: [██████████] 100% (31/31 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24
+
+- Total plans completed: 31
 - Average duration: 7.3 min
 - Total execution time: ~2.9 hours
 
 **Recent Trend:**
-- Last 5 plans: 6, 4, 3, 2, 4 min
+
+- Last 5 completed plans: 6, 4, 3, 2, 4 min
 - Trend: Variable (gap closure plans faster than feature plans)
 
 *Updated after each plan completion*
@@ -52,19 +54,23 @@ Progress: [██████████] 100% (1/1 plans)
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- [Phase 07]: Topology mode activates when selectedNode is non-null; spatial mode (findNearestInDirection) retained as fallback
-- [Phase 07]: cooldownTicks=Infinity keeps canvas render loop alive for continuous particle animation
-- [Phase 07]: PARTICLE_RADIUS reduced from 1.5 to 0.75 after UAT
-- [Phase 07]: Neighbor rings dropped -- opacity contrast is sufficient visual indicator
-- [v1.1 Research]: Engine hardcodes DEFAULT_MAX_NODES=150; slider does client-side filtering only
-- [v1.1 Research]: MusicBrainz already fetches external URLs from relations but engine discards them
-- [v1.1 Research]: Left panel has 3s auto-collapse on mouse leave; needs manual toggle
-- [v1.1 Research]: Right panel has no minimized view; needs icon-to-reopen + summary content
-- [Phase 08]: enrichTagsForNodes restructured: single if(result.ok) with two inner blocks so externalUrls populates independently of tags
-- [Phase 08]: initEngine called before every explore/expand to re-create engine with current slider nodeLimit value
-- [Phase 09]: Arrow keys always use spatial findNearestInDirection regardless of selection state (NAV-01)
-- [Phase 09]: Genre rings are simple thin strokes without shadow/glow for cleaner visual (VIS-02)
-- [Phase 09]: Particle fade uses ref-synced timestamp pattern to avoid stale closures
+- [Phase 08]: `initEngine` runs before explore/expand so engine maxNodes matches the viewer nodeLimit.
+- [Phase 09]: Arrow keys always use spatial `findNearestInDirection` regardless of selection state.
+- [Phase 09]: Genre rings are simple thin strokes without shadow/glow for cleaner visual.
+- [Phase 10]: Left panel collapse is manual and keeps a minimized reopen affordance.
+- [Phase 10]: Right panel supports minimized summary state and renders external links from metadata.
+- [Phase 11]: Provider HTTP failures now flow through a shared request helper with typed categories, retry metadata, and parse protection.
+- [Phase 12]: `SearchBar` uses a 1 req/sec MusicBrainz queue and guards stale autocomplete/explore responses.
+- [Phase 13]: Viewer warnings are structured and drive readable provider health, cooldowns, no-data state, and retry UI.
+- [Phase 14]: The viewer uses the refreshed graph-first visual system with aligned panel widths and visible focus states.
+- [Phase 15]: Full gates passed: `pnpm typecheck`, `pnpm test`, `pnpm build`, and `git diff --check`.
+- [Phase 16]: Exact user-facing text `Expansion failed. Try again.` was formerly emitted only by `DetailPanel.handleExpand`; graph double-click used a different message.
+- [Phase 16]: `Engine.expand` rejects non-UUID IDs and nodes absent from the engine's internal graph before provider calls begin.
+- [Phase 16]: Last.fm similarity parsing can use `artist.name` as the ID when the API response lacks a valid MBID, creating visible graph nodes that the expansion API cannot accept.
+- [Phase 16]: Expansion failures now flow through shared `expansionDiagnostics` classification and structured maintainer console diagnostics.
+- [Phase 17]: `Engine.canExpand` exposes current graph membership for expansion preflight.
+- [Phase 17]: Last.fm/listenbrainz MBID-returning paths filter non-UUID IDs before graph insertion.
+- [Phase 17]: Graph replacement/reset clears selected, focused, and expanding node state to prevent stale expansion targets.
 
 ### Pending Todos
 
@@ -72,10 +78,13 @@ None yet.
 
 ### Blockers/Concerns
 
-None.
+- Planning docs and v1.2 source changes are updated on top of a dirty workspace from completed Phase 10 implementation. Do not revert unrelated pre-existing source changes.
+- No browser screenshot tool is configured in this workspace; visual verification is recorded through build/type/test gates and UAT notes.
+- `.planning/phases/` was not cleared or archived because the previous phase artifacts are useful history and the workspace has uncommitted changes.
+- The dev server could not bind to localhost in this sandbox (`listen EPERM`), so live browser reproduction still needs a normal local run or automated test harness.
 
 ## Session Continuity
 
-Last session: 2026-04-13T10:58:00Z
-Stopped at: Completed 09-01-PLAN.md
-Resume file: None
+Last session: 2026-05-03T05:01:30.000+07:00
+Stopped at: Completed milestone v1.3; lifecycle audit recorded
+Resume file: .planning/v1.3-MILESTONE-AUDIT.md

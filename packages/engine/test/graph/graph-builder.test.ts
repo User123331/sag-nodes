@@ -114,11 +114,19 @@ describe('GraphBuilder', () => {
     expect(data.nodeCount).toBe(5);
   });
 
-  // GRPH-05: Budget hard cap
-  it('caps maxNodes at 200 regardless of what is requested', () => {
+  // GRPH-05 / BUDG-01: Viewer now supports budgets above the old 200-node cap.
+  it('uses requested maxNodes without the old 200-node hard cap', () => {
     const builder = new GraphBuilder({ maxNodes: 300 });
     // @ts-expect-error -- accessing private for test
-    expect(builder.maxNodes).toBe(200);
+    expect(builder.maxNodes).toBe(300);
+  });
+
+  it('can update maxNodes after construction', () => {
+    const builder = new GraphBuilder({ maxNodes: 5 });
+    builder.setMaxNodes(8);
+
+    // @ts-expect-error -- accessing private for test
+    expect(builder.maxNodes).toBe(8);
   });
 
   // GRPH-06: Edge attribution

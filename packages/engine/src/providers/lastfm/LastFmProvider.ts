@@ -6,6 +6,7 @@ import type { CacheStore } from '../../cache/CacheStore.js';
 import { ok } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson } from '../shared/http.js';
 import type { LastFmGetSimilarResponse } from './types.js';
 
 const LASTFM_BASE = 'https://ws.audioscrobbler.com/2.0';
@@ -66,21 +67,16 @@ export class LastFmProvider implements ProviderAdapter {
     const url = `${LASTFM_BASE}?${params}`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'Accept': 'application/json' },
+      const data = await fetchProviderJson<LastFmGetSimilarResponse>({
+        provider: 'lastfm',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: mbid,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'lastfm', query: mbid } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        throw { kind: 'RateLimitError', provider: 'lastfm' } satisfies ProviderError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'lastfm', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as LastFmGetSimilarResponse;
       return data.similarartists.artist.map(toSimilarArtist);
     });
 

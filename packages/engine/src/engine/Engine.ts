@@ -13,7 +13,7 @@ import { TasteDiveProvider } from '../providers/tastedive/TasteDiveProvider.js';
 import { SpotifyProvider } from '../providers/spotify/SpotifyProvider.js';
 import { EntityResolver } from '../resolver/EntityResolver.js';
 import { GraphBuilder } from '../graph/GraphBuilder.js';
-import type { EngineConfig, Engine as EngineInterface, ExploreResult } from './types.js';
+import type { EngineConfig, Engine as EngineInterface, ExploreResult, ExploreWarning } from './types.js';
 
 interface ProviderEntry {
   id: ProviderId;
@@ -85,6 +85,7 @@ export class EngineImpl implements EngineInterface {
         if (searchResult.ok && searchResult.value.length > 0) {
           return String(searchResult.value[0]!.id);
         }
+        if (!searchResult.ok) throw searchResult.error;
         return null;
       },
     });
@@ -124,6 +125,7 @@ export class EngineImpl implements EngineInterface {
           if (searchResult.ok && searchResult.value.length > 0) {
             return searchResult.value[0]!.id;
           }
+          if (!searchResult.ok) throw searchResult.error;
           return null;
         },
       });
@@ -192,6 +194,10 @@ export class EngineImpl implements EngineInterface {
     });
   }
 
+  canExpand(mbid: string): boolean {
+    return UUID_REGEX.test(mbid) && this.graphBuilder.hasNode(mbid);
+  }
+
   async exploreByMbid(mbid: string): Promise<Result<ExploreResult, ProviderError>> {
     if (!UUID_REGEX.test(mbid)) {
       return err({ kind: 'NotFoundError', provider: 'musicbrainz', query: mbid });
@@ -215,38 +221,68 @@ export class EngineImpl implements EngineInterface {
   private async fetchAndMergeSimilar(
     seedMbid: string,
     seedName: string,
-  ): Promise<Array<{ provider: string; error: string }>> {
+  ): Promise<ExploreWarning[]> {
     if (this.graphBuilder.isBudgetReached()) {
       return [];
     }
 
-    const warnings: Array<{ provider: string; error: string }> = [];
-
     // Fan out: resolve platform IDs and fetch similar artists in parallel
     const providerResults = await Promise.allSettled(
       this.providers.map(async (provider) => {
-        // Get provider-specific ID for the seed artist
-        const seedId = await provider.getIdForSeed(seedMbid, seedName);
-        if (!seedId) {
-          return { providerId: provider.id, artists: [] as SimilarArtist[], skipped: true };
-        }
+        try {
+          // Get provider-specific ID for the seed artist
+          const seedId = await provider.getIdForSeed(seedMbid, seedName);
+          if (!seedId) {
+            return {
+              providerId: provider.id,
+              artists: [] as SimilarArtist[],
+              skipped: true,
+              warning: noDataWarning(provider.id, `${provider.id} did not have an identifier for ${seedName}.`),
+            };
+          }
 
-        const result = await provider.getSimilar(seedId);
-        if (!result.ok) {
-          warnings.push({ provider: provider.id, error: result.error.kind });
-          return { providerId: provider.id, artists: [] as SimilarArtist[], skipped: true };
-        }
+          const result = await provider.getSimilar(seedId);
+          if (!result.ok) {
+            return {
+              providerId: provider.id,
+              artists: [] as SimilarArtist[],
+              skipped: true,
+              warning: warningFromProviderError(result.error),
+            };
+          }
 
-        return { providerId: provider.id, artists: result.value, skipped: false };
+          if (result.value.length === 0) {
+            return {
+              providerId: provider.id,
+              artists: result.value,
+              skipped: true,
+              warning: noDataWarning(provider.id, `${provider.id} returned no similar artists for ${seedName}.`),
+            };
+          }
+
+          return { providerId: provider.id, artists: result.value, skipped: false };
+        } catch (e: unknown) {
+          return {
+            providerId: provider.id,
+            artists: [] as SimilarArtist[],
+            skipped: true,
+            warning: warningFromProviderError(toProviderError(e, provider.id)),
+          };
+        }
       }),
     );
+
+    const warnings: ExploreWarning[] = [];
 
     // Merge results into graph
     for (const result of providerResults) {
       if (result.status === 'rejected') {
         continue;
       }
-      const { providerId, artists, skipped } = result.value;
+      const { providerId, artists, skipped, warning } = result.value;
+      if (warning !== undefined) {
+        warnings.push(warning);
+      }
       if (skipped || artists.length === 0) continue;
 
       // For providers that return platform-specific IDs (not MBIDs),
@@ -279,10 +315,15 @@ export class EngineImpl implements EngineInterface {
         }
       }
 
-      // Filter out artists that couldn't be resolved to MBIDs — never insert raw platform IDs into graph
+      // Filter out artists that couldn't be resolved to MBIDs — never insert raw platform IDs into graph.
+      // Providers that claim to return MBIDs are also filtered here because Last.fm can return an
+      // empty MBID that its adapter represents as an artist-name fallback ID.
+      const requiresCanonicalMbid = providerId === 'listenbrainz' || providerId === 'lastfm';
       const resolvedArtists = needsMbidResolution
         ? artists.filter(a => resolvedMbids!.has(a.id))
-        : artists;
+        : requiresCanonicalMbid
+          ? artists.filter(a => UUID_REGEX.test(a.id))
+          : artists;
 
       this.graphBuilder.addSimilarArtists(
         seedMbid,
@@ -318,8 +359,89 @@ export class EngineImpl implements EngineInterface {
       }
     }
   }
+
+  setMaxNodes(n: number): void {
+    this.graphBuilder.setMaxNodes(n);
+  }
 }
 
 export function createEngine(config?: EngineConfig): EngineInterface {
   return new EngineImpl(config);
+}
+
+function noDataWarning(provider: ProviderId, message: string): ExploreWarning {
+  return {
+    provider,
+    error: 'NoData',
+    kind: 'NoData',
+    message,
+    recoverable: true,
+    providerStatus: 'no-data',
+  };
+}
+
+function warningFromProviderError(error: ProviderError): ExploreWarning {
+  const base = {
+    provider: error.provider,
+    error: error.kind,
+    kind: error.kind,
+    message: providerErrorMessage(error),
+  };
+
+  if (error.kind === 'RateLimitError') {
+    return {
+      ...base,
+      recoverable: true,
+      providerStatus: 'rate-limited',
+      ...(error.retryAfterMs !== undefined ? { retryAfterMs: error.retryAfterMs } : {}),
+    };
+  }
+
+  if (error.kind === 'NetworkError') {
+    return {
+      ...base,
+      recoverable: error.category !== 'browser-blocked' && error.category !== 'aborted',
+      providerStatus: 'erroring',
+      ...(error.status !== undefined ? { httpStatus: error.status } : {}),
+    };
+  }
+
+  return {
+    ...base,
+    recoverable: error.kind === 'CircuitOpenError',
+    providerStatus: 'erroring',
+  };
+}
+
+function providerErrorMessage(error: ProviderError): string {
+  switch (error.kind) {
+    case 'RateLimitError':
+      return error.retryAfterMs !== undefined
+        ? `Provider asked to pause for ${Math.ceil(error.retryAfterMs / 1000)} seconds.`
+        : 'Provider is rate limited.';
+    case 'NetworkError':
+      return error.message;
+    case 'NotFoundError':
+      return `No provider match for ${error.query}.`;
+    case 'ParseError':
+      return `Provider returned an unreadable response: ${error.message}`;
+    case 'AuthError':
+      return 'Provider credentials were rejected.';
+    case 'CircuitOpenError':
+      return `Provider is paused until ${new Date(error.reopensAt).toLocaleTimeString()}.`;
+  }
+}
+
+function toProviderError(e: unknown, provider: ProviderId): ProviderError {
+  if (typeof e === 'object' && e !== null && 'kind' in e && 'provider' in e) {
+    return e as ProviderError;
+  }
+
+  return {
+    kind: 'NetworkError',
+    provider,
+    message: e instanceof Error ? e.message : String(e),
+    category: e instanceof TypeError && 'window' in globalThis ? 'browser-blocked' : 'network',
+    originalError: e,
+  };
 }

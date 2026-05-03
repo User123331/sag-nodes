@@ -111,15 +111,13 @@ export class RequestQueue {
       return ok(value);
     } catch (e: unknown) {
       const providerError = this.toProviderError(e);
-      // TypeError = browser-blocked request (CORS, mixed content) — retrying will never succeed
-      const isRetryable = !(e instanceof TypeError) &&
-        (providerError.kind === 'RateLimitError' || providerError.kind === 'NetworkError');
+      const isRetryable = this.isRetryable(providerError, e);
 
       if (isRetryable && attempt < this.config.maxRetries) {
         if (providerError.kind === 'RateLimitError') {
           this.emit({ type: 'rateLimitHit', providerId: this.config.providerId, error: providerError });
         }
-        const delay = calculateBackoff(attempt, { maxDelayMs: this.config.maxDelayMs });
+        const delay = this.retryDelay(providerError, attempt);
         await new Promise(resolve => setTimeout(resolve, delay));
         return this.withRetry(fn, attempt + 1);
       }
@@ -156,8 +154,28 @@ export class RequestQueue {
       kind: 'NetworkError',
       provider: this.config.providerId,
       message: e instanceof Error ? e.message : String(e),
+      category: e instanceof TypeError && 'window' in globalThis ? 'browser-blocked' : 'network',
       originalError: e,
     };
+  }
+
+  private isRetryable(error: ProviderError, originalError: unknown): boolean {
+    if (error.kind === 'RateLimitError') return true;
+    if (error.kind !== 'NetworkError') return false;
+
+    if (originalError instanceof TypeError && 'window' in globalThis) {
+      return false;
+    }
+
+    return error.category !== 'browser-blocked' && error.category !== 'aborted';
+  }
+
+  private retryDelay(error: ProviderError, attempt: number): number {
+    if (error.kind === 'RateLimitError' && error.retryAfterMs !== undefined) {
+      return Math.min(error.retryAfterMs, this.config.maxDelayMs);
+    }
+
+    return calculateBackoff(attempt, { maxDelayMs: this.config.maxDelayMs });
   }
 
   private emit(event: { type: QueueEventType; providerId: ProviderId; error?: ProviderError }): void {

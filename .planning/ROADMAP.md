@@ -7,7 +7,9 @@ Build a multi-provider artist similarity graph engine and interactive viewer fro
 ## Milestones
 
 - v1.0 MVP - Phases 1-7 (shipped 2026-03-18)
-- v1.1 UX Polish & Data Completeness - Phases 8-10 (in progress)
+- v1.1 UX Polish & Data Completeness - Phases 8-10 (shipped 2026-05-02)
+- ✅ **v1.2 Reliability & Modern UI Polish** - Phases 11-15 (completed 2026-05-03)
+- ✅ **v1.3 Expansion Reliability & Diagnostics** - Phases 16-17 (completed 2026-05-03)
 
 ## Phases
 
@@ -30,11 +32,24 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 </details>
 
-### v1.1 UX Polish & Data Completeness (In Progress)
+### v1.1 UX Polish & Data Completeness (Shipped 2026-05-02)
 
-- [ ] **Phase 8: Engine Data Wiring** - Wire node limit slider to engine budget, fix hardcoded toast, store MusicBrainz external URLs in node metadata
-- [ ] **Phase 9: Graph Rendering & Controls** - Spatial arrow nav, larger labels, thinner genre outlines, particle toggle off by default, slider range update
-- [ ] **Phase 10: Panel Overhaul** - Manual panel collapse, minimized views for both panels, external links display in detail panel
+- [x] **Phase 8: Engine Data Wiring** - Wire node limit slider to engine budget, fix hardcoded toast, store MusicBrainz external URLs in node metadata
+- [x] **Phase 9: Graph Rendering & Controls** - Spatial arrow nav, larger labels, thinner genre outlines, particle toggle off by default, slider range update
+- [x] **Phase 10: Panel Overhaul** - Manual panel collapse, minimized views for both panels, external links display in detail panel
+
+### v1.2 Reliability & Modern UI Polish (Completed 2026-05-03)
+
+- [x] **Phase 11: Provider Request Hardening** - Shared error model, timeout/abort handling, retry metadata, and request queue fixes (completed 2026-05-03)
+- [x] **Phase 12: Browser Request Path Stabilization** - MusicBrainz search pacing, Deezer proxy failure handling, partial results, and stale-response prevention (completed 2026-05-03)
+- [x] **Phase 13: Error Recovery UX** - Human-readable provider health, cooldowns, no-data states, and retry affordances (completed 2026-05-03)
+- [x] **Phase 14: Modern UI Refresh** - Modern graph-first UI polish across search, panels, controls, graph chrome, loading, and responsive states (completed 2026-05-03)
+- [x] **Phase 15: Rigorous Verification Harness** - Automated failure fixtures, viewer recovery tests, visual checks, UAT, and final quality gates (completed 2026-05-03)
+
+### v1.3 Expansion Reliability & Diagnostics (Completed 2026-05-03)
+
+- [x] **Phase 16: Expansion Failure Diagnostics** - Reproduce the detail-panel failure path, classify the true expansion failure reason, and replace the generic toast with actionable diagnostics (completed 2026-05-03)
+- [x] **Phase 17: Expansion Eligibility & Repair** - Define and implement expandability policy for non-MBID/stale nodes so valid nodes expand and expected identity gaps do not fail opaquely (completed 2026-05-03)
 
 ## Phase Details
 
@@ -168,10 +183,10 @@ Plans:
   1. Changing the node limit slider value and triggering a new exploration results in the engine returning at most that many nodes (not the hardcoded 150 default)
   2. Toast notifications about node limits display the actual configured limit value, not a hardcoded "150"
   3. After exploring an artist, ArtistNode metadata contains external URLs (Spotify, Deezer, YouTube, ListenBrainz, etc.) extracted from MusicBrainz relation data
-**Plans**: 1 plans
+**Plans**: 1/1 complete
 
 Plans:
-- [ ] 08-01-PLAN.md -- Engine externalUrls type+enrichment, viewer nodeLimit wiring, toast fixes, ForceNode externalUrls passthrough
+- [x] 08-01-PLAN.md -- Engine externalUrls type+enrichment, viewer nodeLimit wiring, toast fixes, ForceNode externalUrls passthrough
 
 ### Phase 9: Graph Rendering & Controls
 **Goal**: The graph canvas renders with improved visual clarity (larger labels, thinner genre outlines) and users have spatial arrow navigation plus particle animation controls
@@ -197,16 +212,118 @@ Plans:
   2. When the left panel is collapsed, a minimized view (icon or tab) remains visible so the user can reopen it
   3. The right detail panel has a minimized view with an icon to reopen it; when minimized with no artist selected, it shows node count and a scrollable artist list
   4. When an artist is selected and the right panel is open, all available external links (Spotify, Deezer, YouTube, ListenBrainz, MusicBrainz, etc.) from the engine metadata are displayed as clickable icons or links
-**Plans**: TBD
+**Plans**: 2/2 complete
 
 Plans:
-- [ ] 10-01: Left panel manual toggle with minimized tab, remove auto-collapse timer
-- [ ] 10-02: Right panel minimized view, summary content, external links rendering from metadata
+- [x] 10-01: Left panel manual toggle with minimized tab, remove auto-collapse timer
+- [x] 10-02: Right panel minimized view, summary content, external links rendering from metadata
+
+### Phase 11: Provider Request Hardening
+**Goal**: Provider calls share a reliable request/error layer that classifies expected failures, honors provider retry metadata, and prevents raw fetch/JSON failures from escaping into search or graph expansion
+**Depends on**: Phase 10
+**Requirements**: REL-01, REL-02
+**Success Criteria** (what must be TRUE):
+  1. Every provider request path classifies 401, 404, 429, 503, malformed JSON, timeout, abort, CORS/browser network failure, and unknown network failure into typed provider errors without unhandled exceptions
+  2. Rate-limit retries use provider-supplied cooldowns when present: `Retry-After` for HTTP 429/503 and `X-RateLimit-Reset-In` for ListenBrainz
+  3. `RequestQueue` waits for retry metadata before exponential backoff fallback and exposes enough structured status for the viewer to show real cooldowns
+  4. Provider tests cover retry-after parsing, timeout/abort, parse failure, non-OK `Response.ok` handling, and circuit-open recovery
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 11-01-PLAN.md -- Shared request utility, ProviderError extensions, retry metadata, timeout/abort, and provider tests
+
+### Phase 12: Browser Request Path Stabilization
+**Goal**: Search and expansion avoid the most common live API request failures by using conservative request pacing, stable browser/proxy routing, partial results, and stale-response guards
+**Depends on**: Phase 11
+**Requirements**: REL-03, REL-04, REL-05, REL-06
+**Success Criteria** (what must be TRUE):
+  1. `SearchBar` MusicBrainz autocomplete uses the same conservative 1 request/sec policy and meaningful User-Agent configuration as the engine provider
+  2. Deezer browser calls either use the configured `/deezer-proxy` path or return a clear provider-unavailable state when the proxy/browser policy blocks the request
+  3. Search and expansion return useful partial graphs when one provider fails or returns no data, with empty-provider data separated from provider failures
+  4. Rapid typing or repeated expansion cannot let a stale response overwrite newer query or graph state
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 12-01-PLAN.md -- Search pacing, Deezer/proxy fallback, partial result handling, and stale-response prevention
+
+### Phase 13: Error Recovery UX
+**Goal**: Users understand provider health and can recover from request failures without losing graph context
+**Depends on**: Phase 12
+**Requirements**: ERR-01, ERR-02, ERR-03, ERR-04, ERR-05
+**Success Criteria** (what must be TRUE):
+  1. Toasts and inline states use human-readable messages instead of raw error kinds like `RateLimitError`
+  2. Provider UI distinguishes fetching, active, no-data, rate-limited, erroring, disabled, and recovered states
+  3. Rate-limit countdowns use structured provider cooldowns when present and only fall back to a default when no provider metadata exists
+  4. Failed search or expansion can be retried from the UI without resetting the entire graph
+  5. Graph context stays visible during partial-results, error, and retry states
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 13-01-PLAN.md -- Provider health model, readable messages, cooldown UI, no-data states, and retry actions
+
+### Phase 14: Modern UI Refresh
+**Goal**: The viewer feels current, focused, and polished while preserving the graph as the primary interface
+**Depends on**: Phase 13
+**Requirements**: UI12-01, UI12-02, UI12-03, UI12-04, UI12-05, UI12-06
+**Success Criteria** (what must be TRUE):
+  1. Search, controls, detail/minimized panels, graph status chrome, and action buttons share cohesive spacing, typography, iconography, and state styling
+  2. Controls are scan-friendly and compact without nested cards, oversized explanatory text, or text clipped inside buttons/panels
+  3. Desktop and narrow viewport layouts avoid overlap between search, panels, graph canvas, provider status, and minimized tabs
+  4. Primary actions, selected/focused nodes, loading, disabled, provider health, and error/recovery states are visually distinct and keyboard-accessible
+  5. Empty, loading, partial-results, and error states look intentional and preserve graph context
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 14-01-PLAN.md -- Visual system, responsive layout, component polish, accessibility states, and UI verification
+
+### Phase 15: Rigorous Verification Harness
+**Goal**: The milestone closes with automated and manual evidence that API failures, UI recovery, visual layout, and production build quality are covered
+**Depends on**: Phase 14
+**Requirements**: QA-01, QA-02, QA-03, QA-04, QA-05
+**Success Criteria** (what must be TRUE):
+  1. Engine tests cover provider error classification, retry/cooldown parsing, timeout/abort, parse errors, no-data, and circuit breaker behavior
+  2. Viewer tests cover search failure, expansion failure, partial warnings, retry actions, provider health, and stale-response prevention
+  3. Visual/layout verification covers desktop and narrow viewport states for normal, loading, empty, partial-results, error, and recovery paths
+  4. `pnpm test`, `pnpm typecheck`, `pnpm build`, and `git diff --check` pass before milestone completion
+  5. A v1.2 UAT artifact records the happy path and the provider-failure paths exercised
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 15-01-PLAN.md -- Test fixtures, viewer recovery coverage, visual checks, UAT, and final quality gates
+
+### Phase 16: Expansion Failure Diagnostics
+**Goal**: The app can explain why detail-panel expansion shows `Expansion failed. Try again.` and can distinguish invalid node identity, stale engine graph state, provider failure, and unexpected exceptions
+**Depends on**: Phase 15
+**Requirements**: EXP-01, EXP-02, EXP-03, EXP-04
+**Success Criteria** (what must be TRUE):
+  1. A deterministic test or fixture reproduces the current detail-panel failure path that maps every failed `engine.expand(selectedNode.mbid)` call to `Expansion failed. Try again.`
+  2. Expansion errors are classified into actionable categories, including invalid/non-UUID node ID, selected node missing from the engine graph, provider failure, and unexpected thrown exception
+  3. DetailPanel and GraphCanvas use shared expansion failure message mapping so the same root cause produces the same user-facing explanation
+  4. Maintainer-facing diagnostics include the selected node ID, artist name, MBID validity, and engine graph membership/staleness where available
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 16-01-PLAN.md -- Expansion failure reproduction, classification, shared messaging, and diagnostic coverage
+
+### Phase 17: Expansion Eligibility & Repair
+**Goal**: Expansion actions are only offered for nodes that can actually expand, or non-MBID provider nodes are resolved to canonical MBIDs before expansion
+**Depends on**: Phase 16
+**Requirements**: EXP-05, EXP-06, EXP-07, EXP-08, EXP-09, EXP-10
+**Success Criteria** (what must be TRUE):
+  1. Non-UUID graph nodes, including Last.fm fallback name IDs, are resolved, marked non-expandable, or excluded from expandable graph state according to an explicit policy
+  2. Detail-panel Expand is disabled or informational for known non-expandable/stale nodes rather than triggering the generic failure toast
+  3. Valid MBID nodes that exist in the engine graph expand successfully from DetailPanel and GraphCanvas after provider and node-limit setting changes
+  4. Reset, new search, or engine replacement clears or guards stale selections so expansion cannot target the wrong graph silently
+  5. Tests cover invalid node IDs, Last.fm missing-MBID fallback, stale engine membership, provider failures, and successful expansion from both entry points
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 17-01-PLAN.md -- Expandability policy, non-MBID handling, stale-state guards, and regression tests
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12 -> 13 -> 14 -> 15 -> 16 -> 17
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -217,6 +334,13 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 5. Fix Integration Wiring | v1.0 | 2/2 | Complete | 2026-03-17 |
 | 6. Genre Coloring Pipeline | v1.0 | 2/2 | Complete | 2026-03-17 |
 | 7. Visual Polish & Animations | v1.0 | 4/4 | Complete | 2026-03-18 |
-| 8. Engine Data Wiring | 1/1 | Complete   | 2026-03-20 | - |
+| 8. Engine Data Wiring | v1.1 | 1/1 | Complete | 2026-03-20 |
 | 9. Graph Rendering & Controls | v1.1 | 1/1 | Complete | 2026-04-13 |
-| 10. Panel Overhaul | v1.1 | 0/2 | Not started | - |
+| 10. Panel Overhaul | v1.1 | 2/2 | Complete | 2026-05-02 |
+| 11. Provider Request Hardening | v1.2 | 1/1 | Complete | 2026-05-03 |
+| 12. Browser Request Path Stabilization | v1.2 | 1/1 | Complete | 2026-05-03 |
+| 13. Error Recovery UX | v1.2 | 1/1 | Complete | 2026-05-03 |
+| 14. Modern UI Refresh | v1.2 | 1/1 | Complete | 2026-05-03 |
+| 15. Rigorous Verification Harness | v1.2 | 1/1 | Complete | 2026-05-03 |
+| 16. Expansion Failure Diagnostics | v1.3 | 1/1 | Complete | 2026-05-03 |
+| 17. Expansion Eligibility & Repair | v1.3 | 1/1 | Complete | 2026-05-03 |

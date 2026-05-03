@@ -23,6 +23,10 @@ function makeFastMbQueue() {
   });
 }
 
+function testMbid(index: number): string {
+  return `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`;
+}
+
 // Routed mock fetch: maps URL patterns to mock responses
 function createRoutedMockFetch(routes: Array<{ pattern: string | RegExp; response: MockResponse }>): typeof fetch {
   return vi.fn(async (url: string | URL | Request) => {
@@ -113,6 +117,24 @@ describe('Engine', () => {
     expect(result.value.seedMbid).toBe('a74b1b7f-71a5-4011-9441-d0b5e4122711');
   });
 
+  it('excludes Last.fm fallback name IDs from expandable graph state', async () => {
+    const mockFetch = createRoutedMockFetch(createRadioheadRoutes());
+    const engine = createEngine({
+      providers: { lastfm: { apiKey: 'test-api-key' } },
+      fetchFn: mockFetch,
+      mbQueue: makeFastMbQueue(),
+    });
+
+    const result = await engine.explore('Radiohead');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const nodeMbids = result.value.nodes.map(n => n.mbid);
+    expect(nodeMbids).not.toContain('Obscure Artist');
+    expect(nodeMbids.every(mbid => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mbid))).toBe(true);
+  });
+
   it('edges carry fused score plus per-provider attribution (SC-2)', async () => {
     const mockFetch = createRoutedMockFetch(createRadioheadRoutes());
     const engine = createEngine({
@@ -170,7 +192,7 @@ describe('Engine', () => {
     // Create lots of mock similar artists from LB
     const manyArtistsLB: Record<string, Array<{ recording_mbid: string; similar_artist_mbid: string; similar_artist_name: string; total_listen_count: number }>> = {};
     for (let i = 0; i < 20; i++) {
-      const mbid = `artist-mbid-${i.toString().padStart(3, '0')}`;
+      const mbid = testMbid(i);
       manyArtistsLB[mbid] = [{
         recording_mbid: `rec-${i}`,
         similar_artist_mbid: mbid,
@@ -183,7 +205,7 @@ describe('Engine', () => {
       similarartists: {
         artist: Array.from({ length: 20 }, (_, i) => ({
           name: `LastFm Artist ${i}`,
-          mbid: `lastfm-mbid-${i.toString().padStart(3, '0')}`,
+          mbid: testMbid(i + 100),
           match: '0.8',
           url: `https://www.last.fm/music/Artist+${i}`,
           image: [],
@@ -316,6 +338,45 @@ describe('Engine', () => {
     expect(result.value.warnings.length).toBeGreaterThan(0);
     const lbWarning = result.value.warnings.find(w => w.provider === 'listenbrainz');
     expect(lbWarning).toBeDefined();
+    expect(lbWarning?.kind).toBe('NotFoundError');
+    expect(lbWarning?.providerStatus).toBe('erroring');
+    expect(lbWarning?.message).toContain('No provider match');
+  });
+
+  it('returns structured no-data warnings when a provider has no similar artists', async () => {
+    const mockFetch = createRoutedMockFetch([
+      {
+        pattern: 'musicbrainz.org/ws/2/artist?',
+        response: { status: 200, body: MOCK_MB_SEARCH_RESPONSE },
+      },
+      {
+        pattern: 'musicbrainz.org/ws/2/artist/a74b1b7f',
+        response: { status: 200, body: MOCK_MB_ARTIST_URL_RELS_RESPONSE },
+      },
+      {
+        pattern: 'listenbrainz.org',
+        response: { status: 200, body: {} },
+      },
+      {
+        pattern: 'api.deezer.com/artist/',
+        response: { status: 200, body: { data: [], total: 0 } },
+      },
+    ]);
+
+    const engine = createEngine({
+      fetchFn: mockFetch,
+      mbQueue: makeFastMbQueue(),
+    });
+
+    const result = await engine.explore('Radiohead');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const noDataWarning = result.value.warnings.find(w => w.kind === 'NoData');
+    expect(noDataWarning).toBeDefined();
+    expect(noDataWarning?.recoverable).toBe(true);
+    expect(noDataWarning?.providerStatus).toBe('no-data');
   });
 
   it('explore() returns NotFoundError for unknown artist', async () => {
@@ -385,6 +446,25 @@ describe('Engine', () => {
 
       // Should succeed — valid UUID that is in the graph
       expect(expandResult.ok).toBe(true);
+    });
+
+    it('canExpand() reports invalid IDs and stale graph membership before expansion', async () => {
+      const mockFetch = createRoutedMockFetch(createRadioheadRoutes());
+      const engine = createEngine({
+        providers: { lastfm: { apiKey: 'test-api-key' } },
+        fetchFn: mockFetch,
+        mbQueue: makeFastMbQueue(),
+      });
+
+      expect(engine.canExpand('Obscure Artist')).toBe(false);
+      expect(engine.canExpand('8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11')).toBe(false);
+
+      const exploreResult = await engine.explore('Radiohead');
+      expect(exploreResult.ok).toBe(true);
+      if (!exploreResult.ok) return;
+
+      expect(engine.canExpand(exploreResult.value.seedMbid)).toBe(true);
+      expect(engine.canExpand('8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11')).toBe(true);
     });
 
     it('fetchAndMergeSimilar: unresolvable Deezer artists (null in resolvedMbids) are not inserted into the graph', async () => {

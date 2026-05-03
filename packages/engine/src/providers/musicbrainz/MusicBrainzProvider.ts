@@ -3,9 +3,10 @@ import type { ArtistSummary, ArtistDetails } from '../../types/artist.js';
 import type { ProviderError } from '../../types/errors.js';
 import type { Result } from '../../types/result.js';
 import type { CacheStore } from '../../cache/CacheStore.js';
-import { ok, err } from '../../types/result.js';
+import { ok } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson, fetchProviderResponse } from '../shared/http.js';
 import type { MBArtistSearchResponse, MBArtistLookupResponse, MBArtist } from './types.js';
 
 const MB_BASE = 'https://musicbrainz.org/ws/2';
@@ -59,30 +60,16 @@ export class MusicBrainzProvider implements ProviderAdapter {
    */
   async queuedFetch(url: string): Promise<Response> {
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+      return fetchProviderResponse({
+        provider: 'musicbrainz',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: url,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'musicbrainz', query: url } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = res.headers.get('Retry-After');
-        const rateLimitError: ProviderError = retryAfter
-          ? { kind: 'RateLimitError', provider: 'musicbrainz', retryAfterMs: parseInt(retryAfter, 10) * 1000 }
-          : { kind: 'RateLimitError', provider: 'musicbrainz' };
-        throw rateLimitError;
-      }
-      if (!res.ok) {
-        const networkError: ProviderError = {
-          kind: 'NetworkError',
-          provider: 'musicbrainz',
-          message: `HTTP ${res.status}: ${res.statusText}`,
-        };
-        throw networkError;
-      }
-
-      return res;
     });
 
     if (!result.ok) {
@@ -100,30 +87,16 @@ export class MusicBrainzProvider implements ProviderAdapter {
 
     const url = `${MB_BASE}/artist?query=${encodeURIComponent(query)}&fmt=json&limit=${SEARCH_LIMIT}`;
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+      const data = await fetchProviderJson<MBArtistSearchResponse>({
+        provider: 'musicbrainz',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: query,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'musicbrainz', query } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = res.headers.get('Retry-After');
-        const rateLimitError: ProviderError = retryAfter
-          ? { kind: 'RateLimitError', provider: 'musicbrainz', retryAfterMs: parseInt(retryAfter, 10) * 1000 }
-          : { kind: 'RateLimitError', provider: 'musicbrainz' };
-        throw rateLimitError;
-      }
-      if (!res.ok) {
-        const networkError: ProviderError = {
-          kind: 'NetworkError',
-          provider: 'musicbrainz',
-          message: `HTTP ${res.status}: ${res.statusText}`,
-        };
-        throw networkError;
-      }
-
-      const data = (await res.json()) as MBArtistSearchResponse;
       return data.artists.map(toArtistSummary);
     });
 
@@ -143,30 +116,16 @@ export class MusicBrainzProvider implements ProviderAdapter {
 
     const url = `${MB_BASE}/artist/${encodeURIComponent(artistId)}?fmt=json&inc=tags+url-rels`;
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+      const data = await fetchProviderJson<MBArtistLookupResponse>({
+        provider: 'musicbrainz',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: artistId,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'User-Agent': this.userAgent, 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'musicbrainz', query: artistId } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = res.headers.get('Retry-After');
-        const rateLimitError: ProviderError = retryAfter
-          ? { kind: 'RateLimitError', provider: 'musicbrainz', retryAfterMs: parseInt(retryAfter, 10) * 1000 }
-          : { kind: 'RateLimitError', provider: 'musicbrainz' };
-        throw rateLimitError;
-      }
-      if (!res.ok) {
-        const networkError: ProviderError = {
-          kind: 'NetworkError',
-          provider: 'musicbrainz',
-          message: `HTTP ${res.status}: ${res.statusText}`,
-        };
-        throw networkError;
-      }
-
-      const data = (await res.json()) as MBArtistLookupResponse;
       return toArtistDetails(data);
     });
 

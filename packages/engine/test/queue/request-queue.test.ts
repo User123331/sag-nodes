@@ -62,6 +62,47 @@ describe('RequestQueue', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('does not retry browser-blocked NetworkError values', async () => {
+    let callCount = 0;
+    const networkError: ProviderError = {
+      kind: 'NetworkError',
+      provider: 'musicbrainz',
+      message: 'Failed to fetch',
+      category: 'browser-blocked',
+    };
+    const result = await queue.execute(async () => {
+      callCount++;
+      throw networkError;
+    });
+
+    expect(callCount).toBe(1);
+    expect(result.ok).toBe(false);
+  });
+
+  it('retries RateLimitError values that include retryAfterMs', async () => {
+    const fastQueue = new RequestQueue({
+      providerId: 'musicbrainz',
+      requestsPerSecond: 1000,
+      maxRetries: 1,
+      maxDelayMs: 0,
+      circuitBreakerThreshold: 3,
+    });
+    const events: string[] = [];
+    fastQueue.on(event => { events.push(event.type); });
+
+    let callCount = 0;
+    const rateLimitError: ProviderError = { kind: 'RateLimitError', provider: 'musicbrainz', retryAfterMs: 10_000 };
+    const result = await fastQueue.execute(async () => {
+      callCount++;
+      if (callCount === 1) throw rateLimitError;
+      return 'success';
+    });
+
+    expect(callCount).toBe(2);
+    expect(events).toContain('rateLimitHit');
+    expect(result.ok).toBe(true);
+  });
+
   it('stops retrying after maxRetries and returns err', async () => {
     let callCount = 0;
     const networkError: ProviderError = { kind: 'NetworkError', provider: 'musicbrainz', message: 'down' };

@@ -32,7 +32,7 @@ export function App() {
             background: 'var(--color-toast-bg)',
             border: '1px solid var(--color-toast-border)',
             color: 'var(--color-text-primary)',
-            fontFamily: 'ui-monospace, monospace',
+            fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
           },
         }}
       />

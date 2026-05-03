@@ -14,9 +14,16 @@ import { filterByDepth, filterByProviders, filterByNodeLimit } from '../utils/pr
 import { findNearestInDirection, getConnectedNeighbors } from '../utils/keyboardNav.js';
 import { clamp, lerp, fract, BLOOM_DURATION_MS, EDGE_GROW_DURATION_MS, RIPPLE_DURATION_MS, RIPPLE_MAX_RADIUS, PARTICLE_RADIUS, PARTICLE_SKIP_SCALE, PARTICLE_FADE_MS } from '../utils/animationMath.js';
 import type { ProviderId } from '@similar-artists-graph/engine';
+import type { ExploreWarning } from '@similar-artists-graph/engine';
+import { describeExpansionFailure, getExpansionEligibility, logExpansionFailure } from '../utils/expansionDiagnostics.js';
+import { cooldownDurationMs, isKnownProvider, warningToastMessage } from '../utils/providerWarnings.js';
 import './GraphCanvas.css';
 
 const DOUBLE_CLICK_MS = 300;
+const LEFT_PANEL_EXPANDED_WIDTH = 248;
+const LEFT_PANEL_COLLAPSED_WIDTH = 48;
+const RIGHT_PANEL_EXPANDED_WIDTH = 340;
+const RIGHT_PANEL_MINIMIZED_WIDTH = 232;
 
 export function GraphCanvas() {
   // Use `any` cast to avoid complex generic nesting with ForceGraph2D's FCwithRef signature
@@ -74,7 +81,7 @@ export function GraphCanvas() {
   );
 
   // Actions
-  const initEngine = useGraphStore(s => s.initEngine);
+  const setEngineMaxNodes = useGraphStore(s => s.setEngineMaxNodes);
   const selectNode = useGraphStore(s => s.selectNode);
   const setExpandingMbid = useGraphStore(s => s.setExpandingMbid);
   const addExpansion = useGraphStore(s => s.addExpansion);
@@ -171,9 +178,14 @@ export function GraphCanvas() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Canvas width accounts for left sidebar (only when graph exists) and right detail panel
-  const leftSidebarWidth = seedMbid !== null ? (isSidebarExpanded ? 220 : 40) : 0;
-  const canvasWidth = windowWidth - leftSidebarWidth - (isPanelOpen ? 320 : 0);
+  // Canvas width accounts for side panels whenever graph data exists.
+  const leftSidebarWidth = seedMbid !== null
+    ? (isSidebarExpanded ? LEFT_PANEL_EXPANDED_WIDTH : LEFT_PANEL_COLLAPSED_WIDTH)
+    : 0;
+  const rightPanelWidth = seedMbid !== null
+    ? (isPanelOpen ? RIGHT_PANEL_EXPANDED_WIDTH : RIGHT_PANEL_MINIMIZED_WIDTH)
+    : 0;
+  const canvasWidth = windowWidth - leftSidebarWidth - rightPanelWidth;
 
   // Apply client-side filtering in order: providers -> depth -> nodeLimit
   const filteredGraphData = useMemo(() => {
@@ -247,8 +259,50 @@ export function GraphCanvas() {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastClickedRef = useRef<string | null>(null);
 
+  const applyProviderWarnings = useCallback((warnings: readonly ExploreWarning[]) => {
+    warnings.forEach((warning) => {
+      const message = warningToastMessage(warning);
+      if (warning.kind === 'NoData') {
+        toast(message, { duration: 3500 });
+      } else {
+        toast.error(message, { duration: 5000 });
+      }
+
+      if (!isKnownProvider(warning.provider)) return;
+
+      const providerId = warning.provider;
+      const cooldownMs = cooldownDurationMs(warning);
+      if (cooldownMs !== null) {
+        const endsAt = Date.now() + cooldownMs;
+        setProviderCooldown(providerId, endsAt);
+        setProviderStatus(providerId, 'rate-limited');
+
+        const existing = cooldownTimersRef.current.get(providerId);
+        if (existing !== undefined) clearTimeout(existing);
+
+        const timer = setTimeout(() => {
+          setProviderCooldown(providerId, null);
+          setProviderStatus(providerId, 'active');
+          cooldownTimersRef.current.delete(providerId);
+        }, cooldownMs);
+        cooldownTimersRef.current.set(providerId, timer);
+        return;
+      }
+
+      setProviderStatus(providerId, warning.providerStatus);
+    });
+  }, [setProviderCooldown, setProviderStatus]);
+
   const handleExpand = useCallback(async (node: ForceNode) => {
     if (!engine) return;
+
+    const initialEligibility = getExpansionEligibility(node, engine, 'graph-canvas');
+    if (!initialEligibility.expandable) {
+      const failure = describeExpansionFailure({ node, engine, source: 'graph-canvas' });
+      logExpansionFailure(failure);
+      toast.error(failure.message, { duration: 6000 });
+      return;
+    }
 
     setExpandingMbid(node.mbid);
     setIsExpanding(true);
@@ -259,14 +313,14 @@ export function GraphCanvas() {
 
     // Set all enabled providers to fetching
     enabledProvidersRef.current.forEach((id: ProviderId) => {
+      setProviderStatus(id, 'active');
+      setProviderCooldown(id, null);
       setProviderFetching(id, true);
     });
 
     try {
-      initEngine({ maxNodes: nodeLimitRef.current });
-      const currentEngine = useGraphStore.getState().engine;
-      if (!currentEngine) return;
-      const result = await currentEngine.expand(node.mbid);
+      setEngineMaxNodes(nodeLimitRef.current);
+      const result = await engine.expand(node.mbid);
       if (result.ok) {
         addExpansion(result.value, node);
         triggerReheat();
@@ -274,34 +328,19 @@ export function GraphCanvas() {
         if (result.value.truncated) {
           toast(`Node limit reached (${nodesRef.current.length}/${nodeLimitRef.current}). Graph is at maximum size.`, { duration: 5000 });
         }
-        if (result.value.warnings.length > 0) {
-          const DEFAULT_COOLDOWN_MS = 30_000;
-          result.value.warnings.forEach(w => {
-            toast.error(`${w.provider}: ${w.error}`, { duration: 4000 });
-            if (w.error === 'RateLimitError') {
-              const endsAt = Date.now() + DEFAULT_COOLDOWN_MS;
-              setProviderCooldown(w.provider as ProviderId, endsAt);
-              setProviderStatus(w.provider as ProviderId, 'rate-limited');
-              // Clear any existing timer for this provider
-              const existing = cooldownTimersRef.current.get(w.provider);
-              if (existing !== undefined) clearTimeout(existing);
-              // Auto-clear cooldown badge after delay
-              const timer = setTimeout(() => {
-                setProviderCooldown(w.provider as ProviderId, null);
-                setProviderStatus(w.provider as ProviderId, 'active');
-                cooldownTimersRef.current.delete(w.provider);
-              }, DEFAULT_COOLDOWN_MS);
-              cooldownTimersRef.current.set(w.provider, timer);
-            } else {
-              setProviderStatus(w.provider as ProviderId, 'erroring');
-            }
-          });
+        const warnings = result.value.warnings ?? [];
+        if (warnings.length > 0) {
+          applyProviderWarnings(warnings);
         }
       } else {
-        toast.error('Could not expand node. Check your connection and try again.', { duration: 6000 });
+        const failure = describeExpansionFailure({ node, engine, source: 'graph-canvas', error: result.error });
+        logExpansionFailure(failure);
+        toast.error(failure.message, { duration: 6000 });
       }
-    } catch {
-      toast.error('Could not expand node. Check your connection and try again.', { duration: 6000 });
+    } catch (e: unknown) {
+      const failure = describeExpansionFailure({ node, engine, source: 'graph-canvas', exception: e });
+      logExpansionFailure(failure);
+      toast.error(failure.message, { duration: 6000 });
     } finally {
       setExpandingMbid(null);
       setIsExpanding(false);
@@ -310,7 +349,7 @@ export function GraphCanvas() {
         setProviderFetching(id, false);
       });
     }
-  }, [engine, initEngine, setExpandingMbid, setIsExpanding, addExpansion, triggerReheat, setProviderStatus, setProviderFetching, setProviderCooldown]);
+  }, [engine, setEngineMaxNodes, setExpandingMbid, setIsExpanding, addExpansion, triggerReheat, setProviderStatus, setProviderFetching, setProviderCooldown, applyProviderWarnings]);
 
   const handleNodeClick = useCallback((node: ForceNode) => {
     if (lastClickedRef.current === node.mbid && clickTimerRef.current !== null) {
@@ -689,8 +728,8 @@ export function GraphCanvas() {
     <div className="graph-container">
       {isEmpty ? (
         <div className="graph-empty">
-          <h2>Find your next rabbit hole</h2>
-          <p>Search for any artist to explore their musical neighborhood.</p>
+          <h2>Start with an artist</h2>
+          <p>Build a similarity graph from live provider data.</p>
         </div>
       ) : (
         <ForceGraph2D
@@ -717,7 +756,7 @@ export function GraphCanvas() {
           d3VelocityDecay={0.3}
           width={canvasWidth}
           height={windowHeight}
-          backgroundColor="#0a0a0a"
+          backgroundColor="#090b0d"
         />
       )}
     </div>

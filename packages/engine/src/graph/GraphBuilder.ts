@@ -6,17 +6,20 @@ import { ArtistGraph } from './ArtistGraph.js';
 const DEFAULT_MAX_NODES = 150;
 
 export interface GraphBuilderOptions {
-  readonly maxNodes?: number; // default 150, max 200
+  readonly maxNodes?: number; // default 150
 }
 
 export class GraphBuilder {
-  private readonly maxNodes: number;
+  private maxNodes: number;
   readonly artistGraph: ArtistGraph;
 
   constructor(options: GraphBuilderOptions = {}) {
-    const requested = options.maxNodes ?? DEFAULT_MAX_NODES;
-    this.maxNodes = Math.min(requested, 200); // hard cap at 200
+    this.maxNodes = options.maxNodes ?? DEFAULT_MAX_NODES;
     this.artistGraph = new ArtistGraph();
+  }
+
+  setMaxNodes(n: number): void {
+    this.maxNodes = n;
   }
 
   /**

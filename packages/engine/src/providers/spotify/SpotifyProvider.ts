@@ -6,6 +6,7 @@ import type { CacheStore } from '../../cache/CacheStore.js';
 import { ok, err } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson } from '../shared/http.js';
 import type { SpotifyRelatedArtistsResponse, SpotifySearchResponse, SpotifyTokenResponse } from './types.js';
 
 const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
@@ -70,34 +71,7 @@ export class SpotifyProvider implements ProviderAdapter {
     const url = `${SPOTIFY_API_BASE}/artists/${encodeURIComponent(spotifyId)}/related-artists`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${this.accessToken}`,
-        },
-      });
-
-      if (res.status === 401) {
-        // Token expired mid-request — clear and throw AuthError
-        this.accessToken = null;
-        this.tokenExpiresAt = 0;
-        throw { kind: 'AuthError', provider: 'spotify' } satisfies ProviderError;
-      }
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'spotify', query: spotifyId } satisfies ProviderError;
-      }
-      if (res.status === 429) {
-        const retryAfter = res.headers.get('Retry-After');
-        const rateLimitError: ProviderError = retryAfter
-          ? { kind: 'RateLimitError', provider: 'spotify', retryAfterMs: parseInt(retryAfter, 10) * 1000 }
-          : { kind: 'RateLimitError', provider: 'spotify' };
-        throw rateLimitError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'spotify', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as SpotifyRelatedArtistsResponse;
+      const data = await this.fetchSpotifyJson<SpotifyRelatedArtistsResponse>(url, spotifyId);
       return data.artists.map(a => ({
         id: a.id,
         name: a.name,
@@ -122,23 +96,7 @@ export class SpotifyProvider implements ProviderAdapter {
     const url = `${SPOTIFY_API_BASE}/search?q=${encodeURIComponent(name)}&type=artist&limit=3`;
 
     return this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${this.accessToken}`,
-        },
-      });
-
-      if (res.status === 401) {
-        this.accessToken = null;
-        this.tokenExpiresAt = 0;
-        throw { kind: 'AuthError', provider: 'spotify' } satisfies ProviderError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'spotify', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as SpotifySearchResponse;
+      const data = await this.fetchSpotifyJson<SpotifySearchResponse>(url, name);
       return data.artists.items.map(a => ({ id: a.id, name: a.name }));
     });
   }
@@ -151,20 +109,19 @@ export class SpotifyProvider implements ProviderAdapter {
     const credentials = btoa(`${this.clientId}:${this.clientSecret}`);
 
     try {
-      const res = await this.fetchFn(SPOTIFY_TOKEN_URL, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Basic ${credentials}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
+      const data = await fetchProviderJson<SpotifyTokenResponse>({
+        provider: 'spotify',
+        url: SPOTIFY_TOKEN_URL,
+        fetchFn: this.fetchFn,
+        init: {
+          method: 'POST',
+          headers: {
+            'Authorization': `Basic ${credentials}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: 'grant_type=client_credentials',
         },
-        body: 'grant_type=client_credentials',
       });
-
-      if (!res.ok) {
-        return err({ kind: 'AuthError', provider: 'spotify' } satisfies ProviderError);
-      }
-
-      const data = (await res.json()) as SpotifyTokenResponse;
       this.accessToken = data.access_token;
       this.tokenExpiresAt = this.getNow() + data.expires_in * 1000;
       return ok(undefined);
@@ -172,4 +129,37 @@ export class SpotifyProvider implements ProviderAdapter {
       return err({ kind: 'AuthError', provider: 'spotify' } satisfies ProviderError);
     }
   }
+
+  private async fetchSpotifyJson<T>(url: string, notFoundQuery: string): Promise<T> {
+    try {
+      return await fetchProviderJson<T>({
+        provider: 'spotify',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${this.accessToken}`,
+          },
+        },
+      });
+    } catch (e: unknown) {
+      if (isSpotifyAuthError(e)) {
+        this.accessToken = null;
+        this.tokenExpiresAt = 0;
+      }
+      throw e;
+    }
+  }
+}
+
+function isSpotifyAuthError(e: unknown): e is ProviderError {
+  return typeof e === 'object' &&
+    e !== null &&
+    'kind' in e &&
+    'provider' in e &&
+    (e as ProviderError).kind === 'AuthError' &&
+    (e as ProviderError).provider === 'spotify';
 }

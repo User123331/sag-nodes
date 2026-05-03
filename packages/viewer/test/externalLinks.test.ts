@@ -51,4 +51,37 @@ describe('buildExternalLinks', () => {
       `https://www.last.fm/music/${encodeURIComponent("Guns N' Roses")}`
     );
   });
+
+  it('returns all externalUrls from node metadata with recognizable labels', () => {
+    const node = makeNode({
+      externalUrls: [
+        { type: 'streaming music', url: 'https://www.youtube.com/@testartist' },
+        { type: 'social network', url: 'https://listenbrainz.org/artist/abc-123' },
+        { type: 'official homepage', url: 'https://testartist.example' },
+      ],
+    });
+
+    const links = buildExternalLinks(node);
+    const names = links.map(l => l.name);
+
+    expect(names).toContain('YouTube');
+    expect(names).toContain('ListenBrainz');
+    expect(names).toContain('Official');
+    expect(links.find(l => l.name === 'YouTube')?.url).toBe('https://www.youtube.com/@testartist');
+  });
+
+  it('dedupes constructed links and externalUrls by normalized URL', () => {
+    const node = makeNode({
+      metadata: { spotifyId: 'spotify123' },
+      externalUrls: [
+        { type: 'streaming music', url: 'https://open.spotify.com/artist/spotify123/' },
+        { type: 'streaming music', url: 'https://open.spotify.com/artist/spotify123#about' },
+      ],
+    });
+
+    const links = buildExternalLinks(node);
+    const spotifyLinks = links.filter(l => l.name === 'Spotify');
+
+    expect(spotifyLinks).toHaveLength(1);
+  });
 });

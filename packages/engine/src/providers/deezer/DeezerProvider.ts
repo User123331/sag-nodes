@@ -6,6 +6,7 @@ import type { CacheStore } from '../../cache/CacheStore.js';
 import { ok } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson } from '../shared/http.js';
 import type { DeezerRelatedResponse, DeezerSearchResponse } from './types.js';
 
 const DEEZER_BASE_DEFAULT = 'https://api.deezer.com';
@@ -62,21 +63,16 @@ export class DeezerProvider implements ProviderAdapter {
     const url = `${this.baseUrl}/artist/${encodeURIComponent(deezerId)}/related`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'Accept': 'application/json' },
+      const data = await fetchProviderJson<DeezerRelatedResponse>({
+        provider: 'deezer',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: deezerId,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'deezer', query: deezerId } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        throw { kind: 'RateLimitError', provider: 'deezer' } satisfies ProviderError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'deezer', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as DeezerRelatedResponse;
       return data.data.map(a => ({
         id: String(a.id),
         name: a.name,
@@ -106,15 +102,16 @@ export class DeezerProvider implements ProviderAdapter {
     const url = `${this.baseUrl}/search/artist?q=${encodeURIComponent(name)}&limit=3`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'Accept': 'application/json' },
+      const data = await fetchProviderJson<DeezerSearchResponse>({
+        provider: 'deezer',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: name,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'Accept': 'application/json' },
+        },
       });
-
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'deezer', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as DeezerSearchResponse;
       return data.data.map(a => ({
         id: a.id,
         name: a.name,

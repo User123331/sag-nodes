@@ -1,23 +1,29 @@
 :root {
-  --color-bg: #0a0a0a;
-  --color-surface: #141414;
-  --color-surface-hover: #1f1f1f;
-  --color-accent: #3b82f6;
-  --color-text-primary: #f5f5f5;
-  --color-text-secondary: #8a8a8a;
-  --color-text-muted: #4a4a4a;
-  --color-border: #2a2a2a;
-  --color-skeleton-base: #1a1a1a;
-  --color-skeleton-shine: #2a2a2a;
-  --color-toast-bg: #1f1f1f;
-  --color-toast-border: #3a3a3a;
-  --color-status-active: #22c55e;
-  --color-status-warning: #eab308;
-  --color-status-error: #ef4444;
-  --color-status-disabled: #4a4a4a;
-  --color-focus-ring: rgba(59, 130, 246, 0.5);
+  --color-bg: #090b0d;
+  --color-surface: #15171a;
+  --color-surface-strong: #1d2024;
+  --color-surface-hover: #24282d;
+  --color-accent: #4f8cff;
+  --color-accent-secondary: #20d0b8;
+  --color-accent-warm: #f6b05b;
+  --color-text-primary: #f4f7fb;
+  --color-text-secondary: #a1a9b3;
+  --color-text-muted: #626b76;
+  --color-border: #2d333b;
+  --color-border-strong: #3a424c;
+  --color-skeleton-base: #171b20;
+  --color-skeleton-shine: #29313a;
+  --color-toast-bg: #171b20;
+  --color-toast-border: #303842;
+  --color-status-active: #25c06d;
+  --color-status-warning: #f0b429;
+  --color-status-error: #ef5b5b;
+  --color-status-disabled: #58616d;
+  --color-status-no-data: #8b9bb4;
+  --color-status-recovered: #20d0b8;
+  --color-focus-ring: rgba(79, 140, 255, 0.45);
 
-  font-family: ui-monospace, 'Cascadia Code', Menlo, 'Courier New', monospace;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: var(--color-text-primary);
   background-color: var(--color-bg);
 }
@@ -47,4 +53,15 @@ html, body, #root {
   animation: shimmer 1.2s infinite;
   border-radius: 4px;
   margin: 4px 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }

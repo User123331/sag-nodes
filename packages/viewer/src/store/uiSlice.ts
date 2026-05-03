@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import type { ExploreWarning } from '@similar-artists-graph/engine';
 import type { ForceNode } from '../types/graph.js';
 
 export interface UiSlice {
@@ -7,13 +8,14 @@ export interface UiSlice {
   expandingMbid: string | null;
   expansionStartTime: number | null;
   reheatCounter: number;
-  warnings: Array<{ provider: string; error: string }>;
+  warnings: ExploreWarning[];
   focusedNodeMbid: string | null;
   isShortcutOverlayOpen: boolean;
   selectNode: (node: ForceNode | null) => void;
+  setPanelOpen: (open: boolean) => void;
   setExpandingMbid: (mbid: string | null) => void;
   triggerReheat: () => void;
-  addWarnings: (warnings: Array<{ provider: string; error: string }>) => void;
+  addWarnings: (warnings: ExploreWarning[]) => void;
   clearWarnings: () => void;
   setFocusedNode: (mbid: string | null) => void;
   toggleShortcutOverlay: () => void;
@@ -32,6 +34,7 @@ export const createUiSlice: StateCreator<UiSlice> = (set) => ({
     selectedNode: node,
     isPanelOpen: node !== null,
   }),
+  setPanelOpen: (open) => set({ isPanelOpen: open }),
   setExpandingMbid: (mbid) => set({
     expandingMbid: mbid,
     expansionStartTime: mbid !== null ? Date.now() : null,

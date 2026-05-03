@@ -27,7 +27,12 @@ export const createGraphSlice: StateCreator<GraphSlice> = (set, get) => ({
     links: result.edges.map(toForceLink),
     seedMbid: result.seedMbid,
     truncated: result.truncated,
-  }),
+    selectedNode: null,
+    isPanelOpen: false,
+    focusedNodeMbid: null,
+    expandingMbid: null,
+    expansionStartTime: null,
+  } as Partial<GraphSlice>),
   addExpansion: (result, expandingNode) => {
     const { nodes: existing, links: existingLinks } = get();
     const existingMbids = new Set(existing.map(n => n.mbid));
@@ -63,5 +68,15 @@ export const createGraphSlice: StateCreator<GraphSlice> = (set, get) => ({
       truncated: result.truncated,
     });
   },
-  clearGraph: () => set({ nodes: [], links: [], seedMbid: null, truncated: false }),
+  clearGraph: () => set({
+    nodes: [],
+    links: [],
+    seedMbid: null,
+    truncated: false,
+    selectedNode: null,
+    isPanelOpen: false,
+    focusedNodeMbid: null,
+    expandingMbid: null,
+    expansionStartTime: null,
+  } as Partial<GraphSlice>),
 });

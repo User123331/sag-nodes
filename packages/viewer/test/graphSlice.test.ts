@@ -82,6 +82,32 @@ describe('graphSlice', () => {
     expect(store.getState().truncated).toBe(true);
   });
 
+  it('setGraph clears stale selection and focus state when a new graph is loaded', () => {
+    const store = create<GraphSlice>()(createGraphSlice);
+    store.setState({
+      selectedNode: { mbid: 'stale-node', name: 'Stale Artist', sources: ['lastfm'], depthFromSeed: 1 },
+      isPanelOpen: true,
+      focusedNodeMbid: 'stale-node',
+      expandingMbid: 'stale-node',
+      expansionStartTime: 123,
+    } as Partial<GraphSlice>);
+
+    store.getState().setGraph(makeMockResult());
+    const state = store.getState() as GraphSlice & {
+      selectedNode: unknown;
+      isPanelOpen: boolean;
+      focusedNodeMbid: string | null;
+      expandingMbid: string | null;
+      expansionStartTime: number | null;
+    };
+
+    expect(state.selectedNode).toBeNull();
+    expect(state.isPanelOpen).toBe(false);
+    expect(state.focusedNodeMbid).toBeNull();
+    expect(state.expandingMbid).toBeNull();
+    expect(state.expansionStartTime).toBeNull();
+  });
+
   it('addExpansion merges new nodes without duplicating existing mbids', () => {
     const store = create<GraphSlice>()(createGraphSlice);
     store.getState().setGraph(makeMockResult());
@@ -233,12 +259,31 @@ describe('graphSlice', () => {
   it('clearGraph resets all fields to initial state', () => {
     const store = create<GraphSlice>()(createGraphSlice);
     store.getState().setGraph(makeMockResult());
+    store.setState({
+      selectedNode: { mbid: 'node-002', name: 'Artist Two', sources: ['lastfm'], depthFromSeed: 1 },
+      isPanelOpen: true,
+      focusedNodeMbid: 'node-002',
+      expandingMbid: 'node-002',
+      expansionStartTime: 456,
+    } as Partial<GraphSlice>);
+
     store.getState().clearGraph();
 
-    const state = store.getState();
+    const state = store.getState() as GraphSlice & {
+      selectedNode: unknown;
+      isPanelOpen: boolean;
+      focusedNodeMbid: string | null;
+      expandingMbid: string | null;
+      expansionStartTime: number | null;
+    };
     expect(state.nodes).toHaveLength(0);
     expect(state.links).toHaveLength(0);
     expect(state.seedMbid).toBeNull();
     expect(state.truncated).toBe(false);
+    expect(state.selectedNode).toBeNull();
+    expect(state.isPanelOpen).toBe(false);
+    expect(state.focusedNodeMbid).toBeNull();
+    expect(state.expandingMbid).toBeNull();
+    expect(state.expansionStartTime).toBeNull();
   });
 });

@@ -88,6 +88,14 @@ describe('controlSlice', () => {
     expect(store.getState().providerStatus['spotify']).toBe('rate-limited');
   });
 
+  it('setProviderStatus accepts no-data and recovered states', () => {
+    const store = makeStore();
+    store.getState().setProviderStatus('listenbrainz', 'no-data');
+    store.getState().setProviderStatus('deezer', 'recovered');
+    expect(store.getState().providerStatus['listenbrainz']).toBe('no-data');
+    expect(store.getState().providerStatus['deezer']).toBe('recovered');
+  });
+
   it('setProviderFetching updates providerIsFetching record', () => {
     const store = makeStore();
     store.getState().setProviderFetching('deezer', true);
@@ -117,5 +125,18 @@ describe('controlSlice', () => {
     store.getState().resetControls();
     expect(store.getState().particlesEnabled).toBe(false);
     expect(store.getState().nodeLimit).toBe(256);
+  });
+
+  it('resetControls clears provider health state', () => {
+    const store = makeStore();
+    store.getState().setProviderStatus('spotify', 'erroring');
+    store.getState().setProviderCooldown('spotify', Date.now() + 5000);
+    store.getState().setProviderFetching('spotify', true);
+
+    store.getState().resetControls();
+
+    expect(store.getState().providerStatus).toEqual({});
+    expect(store.getState().providerCooldownEndsAt).toEqual({});
+    expect(store.getState().providerIsFetching).toEqual({});
   });
 });

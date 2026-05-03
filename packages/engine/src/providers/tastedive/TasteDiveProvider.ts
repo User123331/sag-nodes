@@ -6,6 +6,7 @@ import type { CacheStore } from '../../cache/CacheStore.js';
 import { ok } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson } from '../shared/http.js';
 import type { TasteDiveResponse } from './types.js';
 
 const TASTEDIVE_BASE = 'https://tastedive.com/api/similar';
@@ -84,18 +85,16 @@ export class TasteDiveProvider implements ProviderAdapter {
       : `${TASTEDIVE_BASE}?${params}`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(effectiveUrl, {
-        headers: { 'Accept': 'application/json' },
+      const data = await fetchProviderJson<TasteDiveResponse>({
+        provider: 'tastedive',
+        url: effectiveUrl,
+        fetchFn: this.fetchFn,
+        notFoundQuery: artistName,
+        rateLimitHeaders: ['Retry-After'],
+        init: {
+          headers: { 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 429) {
-        throw { kind: 'RateLimitError', provider: 'tastedive' } satisfies ProviderError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'tastedive', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as TasteDiveResponse;
       return data.Similar.Results
         .filter(r => r.Type === 'music')
         .map(r => ({

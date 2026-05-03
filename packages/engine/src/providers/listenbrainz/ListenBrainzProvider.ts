@@ -6,6 +6,7 @@ import type { CacheStore } from '../../cache/CacheStore.js';
 import { ok } from '../../types/result.js';
 import { RequestQueue } from '../../queue/RequestQueue.js';
 import { LruCache } from '../../cache/LruCache.js';
+import { fetchProviderJson } from '../shared/http.js';
 import type { LBRadioResponse } from './types.js';
 
 const LB_BASE = 'https://api.listenbrainz.org';
@@ -66,25 +67,16 @@ export class ListenBrainzProvider implements ProviderAdapter {
     const url = `${LB_BASE}/1/lb-radio/artist/${encodeURIComponent(mbid)}?${params}`;
 
     const result = await this.queue.execute(async () => {
-      const res = await this.fetchFn(url, {
-        headers: { 'Accept': 'application/json' },
+      const data = await fetchProviderJson<LBRadioResponse>({
+        provider: 'listenbrainz',
+        url,
+        fetchFn: this.fetchFn,
+        notFoundQuery: mbid,
+        rateLimitHeaders: ['X-RateLimit-Reset-In', 'Retry-After'],
+        init: {
+          headers: { 'Accept': 'application/json' },
+        },
       });
-
-      if (res.status === 404) {
-        throw { kind: 'NotFoundError', provider: 'listenbrainz', query: mbid } satisfies ProviderError;
-      }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = res.headers.get('X-RateLimit-Reset-In');
-        const rateLimitError: ProviderError = retryAfter
-          ? { kind: 'RateLimitError', provider: 'listenbrainz', retryAfterMs: parseFloat(retryAfter) * 1000 }
-          : { kind: 'RateLimitError', provider: 'listenbrainz' };
-        throw rateLimitError;
-      }
-      if (!res.ok) {
-        throw { kind: 'NetworkError', provider: 'listenbrainz', message: `HTTP ${res.status}: ${res.statusText}` } satisfies ProviderError;
-      }
-
-      const data = (await res.json()) as LBRadioResponse;
       return normalizeListenBrainzResponse(data);
     });
 

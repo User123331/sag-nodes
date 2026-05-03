@@ -33,4 +33,12 @@ export type {
   ProviderAttribution,
 } from './graph/index.js';
 export { createEngine } from './engine/index.js';
-export type { EngineConfig, Engine, ExploreResult, ProviderCredentials } from './engine/index.js';
+export type {
+  EngineConfig,
+  Engine,
+  ExploreResult,
+  ExploreWarning,
+  ExploreWarningKind,
+  ExploreWarningProviderStatus,
+  ProviderCredentials,
+} from './engine/index.js';

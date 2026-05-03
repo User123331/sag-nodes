@@ -1,10 +1,11 @@
-import { useRef, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from 'sonner';
 import { useGraphStore } from '../store/index.js';
 import type { ProviderId } from '@similar-artists-graph/engine';
 import { buildJsonExport, downloadJson } from '../utils/exportJson.js';
 import { buildGexf, downloadGexf } from '../utils/exportGexf.js';
+import { PROVIDER_LABELS, providerStatusLabel } from '../utils/providerWarnings.js';
 import './ControlPanel.css';
 
 const PROVIDER_ORDER: ProviderId[] = [
@@ -15,15 +16,6 @@ const PROVIDER_ORDER: ProviderId[] = [
   'tastedive',
   'spotify',
 ];
-
-const PROVIDER_LABELS: Record<ProviderId, string> = {
-  musicbrainz: 'MusicBrainz',
-  listenbrainz: 'ListenBrainz',
-  lastfm: 'Last.fm',
-  deezer: 'Deezer',
-  tastedive: 'TasteDive',
-  spotify: 'Spotify',
-};
 
 export function ControlPanel() {
   const {
@@ -66,9 +58,6 @@ export function ControlPanel() {
   const selectNode = useGraphStore(s => s.selectNode);
   const toggleParticlesEnabled = useGraphStore(s => s.toggleParticlesEnabled);
 
-  const sidebarRef = useRef<HTMLDivElement>(null);
-  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // Cooldown countdown tickers per provider
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -77,49 +66,6 @@ export function ControlPanel() {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
     return () => clearInterval(interval);
   }, [providerCooldownEndsAt]);
-
-  const startCollapseTimer = useCallback(() => {
-    if (collapseTimerRef.current !== null) {
-      clearTimeout(collapseTimerRef.current);
-    }
-    collapseTimerRef.current = setTimeout(() => {
-      // Don't collapse if an input/range is focused inside sidebar
-      const active = document.activeElement;
-      if (sidebarRef.current && active && sidebarRef.current.contains(active)) return;
-      setSidebarExpanded(false);
-    }, 3000);
-  }, [setSidebarExpanded]);
-
-  const cancelCollapseTimer = useCallback(() => {
-    if (collapseTimerRef.current !== null) {
-      clearTimeout(collapseTimerRef.current);
-      collapseTimerRef.current = null;
-    }
-  }, []);
-
-  const handleMouseEnter = useCallback(() => {
-    cancelCollapseTimer();
-    setSidebarExpanded(true);
-  }, [cancelCollapseTimer, setSidebarExpanded]);
-
-  const handleMouseLeave = useCallback(() => {
-    startCollapseTimer();
-  }, [startCollapseTimer]);
-
-  const handleMouseMove = useCallback(() => {
-    if (isSidebarExpanded) {
-      cancelCollapseTimer();
-      startCollapseTimer();
-    }
-  }, [isSidebarExpanded, cancelCollapseTimer, startCollapseTimer]);
-
-  useEffect(() => {
-    return () => {
-      if (collapseTimerRef.current !== null) {
-        clearTimeout(collapseTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleExportJson = useCallback(() => {
     if (nodes.length === 0 || seedMbid === null) return;
@@ -156,6 +102,8 @@ export function ControlPanel() {
     const status = providerStatus[id];
     if (status === 'rate-limited') return 'var(--color-status-warning)';
     if (status === 'erroring') return 'var(--color-status-error)';
+    if (status === 'no-data') return 'var(--color-status-no-data)';
+    if (status === 'recovered') return 'var(--color-status-recovered)';
     return 'var(--color-status-active)';
   }
 
@@ -175,15 +123,16 @@ export function ControlPanel() {
 
   return (
     <div
-      ref={sidebarRef}
       className={`control-panel${isSidebarExpanded ? ' control-panel--expanded' : ' control-panel--collapsed'}${!isVisible ? ' control-panel--hidden' : ''}`}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onMouseMove={handleMouseMove}
     >
       {!isSidebarExpanded ? (
         /* Collapsed icon strip */
-        <div className="control-panel-icon-strip">
+        <button
+          type="button"
+          className="control-panel-icon-strip"
+          onClick={() => setSidebarExpanded(true)}
+          aria-label="Open controls"
+        >
           {/* Sliders icon */}
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className="control-panel-icon">
             <line x1="2" y1="5" x2="18" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -205,13 +154,25 @@ export function ControlPanel() {
             <path d="M10 2v10M10 12l-3-3M10 12l3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
           </svg>
-        </div>
+        </button>
       ) : (
         /* Expanded content */
         <div className="control-panel-content">
+          <div className="control-panel-header">
+            <span className="control-panel-title">Controls</span>
+            <button
+              type="button"
+              className="control-panel-close"
+              onClick={() => setSidebarExpanded(false)}
+              aria-label="Collapse controls"
+            >
+              x
+            </button>
+          </div>
+
           {/* Controls section */}
           <div className="control-panel-section">
-            <div className="control-panel-section-heading">Controls</div>
+            <div className="control-panel-section-heading">Graph</div>
 
             {/* Depth slider */}
             <div className="control-slider">
@@ -280,6 +241,7 @@ export function ControlPanel() {
             {PROVIDER_ORDER.map(id => {
               const isEnabled = enabledProviders.has(id);
               const cooldownText = getCooldownText(id);
+              const stateText = providerStatusLabel(providerStatus[id], isEnabled, cooldownText);
               return (
                 <div key={id} className="provider-row">
                   <span
@@ -288,9 +250,7 @@ export function ControlPanel() {
                   />
                   <div className="provider-row-info">
                     <span className="provider-row-name">{PROVIDER_LABELS[id]}</span>
-                    {cooldownText !== null && (
-                      <span className="provider-row-cooldown">{cooldownText}</span>
-                    )}
+                    <span className="provider-row-cooldown">{stateText}</span>
                   </div>
                   <button
                     className={`provider-toggle${isEnabled ? ' provider-toggle--on' : ''}`}

@@ -1,9 +1,13 @@
 export type ProviderId = 'musicbrainz' | 'listenbrainz' | 'lastfm' | 'deezer' | 'tastedive' | 'spotify';
 
+export type NetworkErrorCategory = 'network' | 'timeout' | 'aborted' | 'browser-blocked' | 'http';
+
 export type NetworkError = {
   readonly kind: 'NetworkError';
   readonly provider: ProviderId;
   readonly message: string;
+  readonly category?: NetworkErrorCategory;
+  readonly status?: number;
   readonly originalError?: unknown;
 };
 
