@@ -10,6 +10,7 @@ Build a multi-provider artist similarity graph engine and interactive viewer fro
 - v1.1 UX Polish & Data Completeness - Phases 8-10 (shipped 2026-05-02)
 - ✅ **v1.2 Reliability & Modern UI Polish** - Phases 11-15 (completed 2026-05-03)
 - ✅ **v1.3 Expansion Reliability & Diagnostics** - Phases 16-17 (completed 2026-05-03)
+- ✅ **v1.4 Expansion Fluidity & Engine State Coherence** - Phase 18 (completed 2026-05-05)
 
 ## Phases
 
@@ -50,6 +51,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 16: Expansion Failure Diagnostics** - Reproduce the detail-panel failure path, classify the true expansion failure reason, and replace the generic toast with actionable diagnostics (completed 2026-05-03)
 - [x] **Phase 17: Expansion Eligibility & Repair** - Define and implement expandability policy for non-MBID/stale nodes so valid nodes expand and expected identity gaps do not fail opaquely (completed 2026-05-03)
+
+### v1.4 Expansion Fluidity & Engine State Coherence (Completed 2026-05-05)
+
+- [x] **Phase 18: Expansion Engine State Coherence** - Prevent stale URL/hash restore and StrictMode engine replacement races from pairing visible graph nodes with the wrong engine instance (completed 2026-05-05)
 
 ## Phase Details
 
@@ -320,10 +325,25 @@ Plans:
 Plans:
 - [x] 17-01-PLAN.md -- Expandability policy, non-MBID handling, stale-state guards, and regression tests
 
+### Phase 18: Expansion Engine State Coherence
+**Goal**: Visible graph nodes and the live engine instance remain coherent after URL restore, reload, React StrictMode initialization, and engine replacement, so valid nodes expand smoothly without stale-engine failure.
+**Depends on**: Phase 17
+**Requirements**: FLUID-01, FLUID-02, FLUID-03, FLUID-04, FLUID-05
+**Success Criteria** (what must be TRUE):
+  1. URL/hash restore checks that the resolving engine is still the current store engine before writing graph state.
+  2. Default app engine initialization is idempotent when an engine already exists, preventing unnecessary StrictMode replacement.
+  3. Reloading or opening a shared graph URL cannot leave visible nodes attached to a different engine's internal graph.
+  4. DetailPanel and GraphCanvas expansion diagnostics still distinguish invalid IDs, stale graph membership, provider failures, and unexpected exceptions without the generic failure toast.
+  5. Tests cover stale URL restore suppression plus the existing expansion diagnostic paths.
+**Plans**: 1/1 complete
+
+Plans:
+- [x] 18-01-PLAN.md -- URL restore stale-engine guard, idempotent initialization, and expansion regression coverage
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12 -> 13 -> 14 -> 15 -> 16 -> 17
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12 -> 13 -> 14 -> 15 -> 16 -> 17 -> 18
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -344,3 +364,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 15. Rigorous Verification Harness | v1.2 | 1/1 | Complete | 2026-05-03 |
 | 16. Expansion Failure Diagnostics | v1.3 | 1/1 | Complete | 2026-05-03 |
 | 17. Expansion Eligibility & Repair | v1.3 | 1/1 | Complete | 2026-05-03 |
+| 18. Expansion Engine State Coherence | v1.4 | 1/1 | Complete | 2026-05-05 |

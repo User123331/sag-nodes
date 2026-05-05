@@ -16,8 +16,17 @@ export const createEngineSlice: StateCreator<EngineSlice> = (set, get) => ({
   engine: null,
   isExploring: false,
   isExpanding: false,
-  initEngine: (config) => set({ engine: createEngine({ deezerBaseUrl: '/deezer-proxy', ...config }) }),
-  setEngineMaxNodes: (n) => { get().engine?.setMaxNodes(n); },
+initEngine: (config) => {
+    const current = get().engine;
+    if (current !== null && config === undefined) return;
+    set({ engine: createEngine({ deezerBaseUrl: '/deezer-proxy', ...config }) });
+  },
+  setEngineMaxNodes: (n) => {
+    const engine = get().engine;
+    if (typeof engine?.setMaxNodes === 'function') {
+      engine.setMaxNodes(n);
+    }
+  },
   setIsExploring: (v) => set({ isExploring: v }),
   setIsExpanding: (v) => set({ isExpanding: v }),
 });

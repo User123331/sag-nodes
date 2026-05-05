@@ -26,7 +26,9 @@ export interface ExpansionDiagnostics {
   readonly failureKind: ExpansionFailureKind;
   readonly provider?: ProviderError['provider'];
   readonly providerErrorKind?: ProviderError['kind'];
+  readonly exceptionName?: string;
   readonly exceptionMessage?: string;
+  readonly exceptionStack?: string;
 }
 
 export interface ExpansionEligibility {
@@ -44,6 +46,12 @@ export interface ExpansionFailure {
 type EngineWithExpansionProbe = Engine & {
   readonly canExpand?: (mbid: string) => boolean;
 };
+
+declare global {
+  interface Window {
+    __SAG_LAST_EXPANSION_FAILURE__?: ExpansionFailure;
+  }
+}
 
 export function isValidMbid(value: string): boolean {
   return MBID_REGEX.test(value);
@@ -98,13 +106,14 @@ export function describeExpansionFailure(args: {
   };
 
   if (exception !== undefined) {
+    const exceptionDetails = getExceptionDiagnostics(exception);
     return {
       kind: 'unexpected',
       message: 'Expansion stopped unexpectedly. Try again.',
       diagnostics: {
         ...base,
         failureKind: 'unexpected',
-        exceptionMessage: exception instanceof Error ? exception.message : String(exception),
+        ...exceptionDetails,
       },
     };
   }
@@ -134,7 +143,30 @@ export function describeExpansionFailure(args: {
 }
 
 export function logExpansionFailure(failure: ExpansionFailure): void {
+  if (typeof window !== 'undefined') {
+    window.__SAG_LAST_EXPANSION_FAILURE__ = failure;
+  }
   console.warn('[similar-artists-graph] Expansion failed', failure.diagnostics);
+}
+
+function getExceptionDiagnostics(exception: unknown): Pick<ExpansionDiagnostics, 'exceptionName' | 'exceptionMessage' | 'exceptionStack'> {
+  if (exception instanceof Error) {
+    const diagnostics = {
+      exceptionName: exception.name,
+      exceptionMessage: exception.message,
+    };
+    if (exception.stack !== undefined) {
+      return {
+        ...diagnostics,
+        exceptionStack: exception.stack,
+      };
+    }
+    return diagnostics;
+  }
+
+  return {
+    exceptionMessage: String(exception),
+  };
 }
 
 function canEngineExpand(engine: Engine, mbid: string): boolean {

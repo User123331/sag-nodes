@@ -10,17 +10,15 @@ Anyone can type an artist name and instantly explore their relational neighborho
 
 ## Requirements
 
-## Current Milestone: v1.3 Expansion Reliability & Diagnostics (Complete)
+## Current Milestone: v1.4 Expansion Fluidity & Engine State Coherence (Complete)
 
-**Goal:** Identify and repair the expansion path that surfaces `Expansion failed. Try again.`, especially detail-panel expansion of selected nodes whose IDs are not valid MBIDs or no longer match the engine's internal graph.
+**Goal:** Make graph expansion reliable and fluid after page reloads, URL restores, React StrictMode initialization, and engine replacement so visible graph nodes always expand through the matching live engine state.
 
 **Target features:**
-- Deterministic reproduction and tests for detail-panel expansion failures
-- Shared expansion error classification for invalid IDs, stale graph state, provider failures, and unexpected exceptions
-- Clear user-facing messages instead of the generic detail-panel failure toast
-- Explicit expandability policy for provider nodes without canonical MBIDs, including Last.fm fallback name IDs
-- Consistent DetailPanel and GraphCanvas expansion behavior
-- Regression coverage for valid MBID expansion, non-MBID nodes, stale selections, and provider failures
+- URL restore cannot render a graph from a stale engine instance after the store has moved to a newer engine
+- Default app engine initialization is idempotent so React StrictMode does not replace a usable engine unnecessarily
+- Expansion stays available for visible valid MBID nodes after reload/hash restore
+- Regression coverage for stale URL restore results and previous detail-panel expansion diagnostics
 
 ### Validated
 
@@ -59,14 +57,18 @@ Anyone can type an artist name and instantly explore their relational neighborho
 - ✓ Expansion preflight distinguishes missing MBID, stale graph state, provider failure, and unexpected exceptions — v1.3
 - ✓ Last.fm fallback name IDs are excluded from expandable graph state — v1.3
 - ✓ DetailPanel disables expansion for non-expandable selected nodes and graph reset/replacement clears stale selection state — v1.3
+- ✓ URL/hash restore ignores stale engine results before writing graph state — v1.4
+- ✓ Default app engine initialization is idempotent when an engine already exists — v1.4
+- ✓ Regression coverage protects stale URL restore and existing expansion diagnostics — v1.4
 
 ### Active
 
 <!-- Current scope complete; next active scope not selected yet. -->
 
-- [x] Diagnose why right-panel expansion maps all failures to `Expansion failed. Try again.`
-- [x] Prevent expected non-expandable graph nodes from invoking the generic expansion failure path.
-- [x] Repair valid detail-panel expansion so it matches graph double-click behavior and reports actionable errors.
+- [x] Prevent URL/hash restore from writing graph state produced by a stale engine instance.
+- [x] Make app-level default engine initialization idempotent so StrictMode double effects do not replace the engine behind the current graph.
+- [x] Preserve valid expansion from DetailPanel and GraphCanvas after reload, URL restore, and engine replacement races.
+- [x] Add regression coverage for stale URL restore results and expansion diagnostics.
 
 
 ### Out of Scope
@@ -89,6 +91,7 @@ Anyone can type an artist name and instantly explore their relational neighborho
 - Official API docs confirm that MusicBrainz requires no more than 1 request/sec with a meaningful User-Agent, ListenBrainz exposes rate-limit response headers, Spotify uses 429 with `Retry-After`, and fetch resolves normally on HTTP errors unless callers inspect `Response.ok`.
 - v1.3 investigation found the exact toast string only in `DetailPanel.handleExpand`. That path called `engine.expand(selectedNode.mbid)` and collapsed every `err` result or thrown exception into `Expansion failed. Try again.`. `Engine.expand` rejects non-UUID MBIDs and nodes absent from the engine's internal graph before provider calls begin. Last.fm could emit `artist.name` as the similarity ID when a response had no valid MBID, so a visible graph node could be selected even though the expansion API rejected it.
 - v1.3 repair keeps canonical MusicBrainz UUID MBIDs as the expansion contract, filters Last.fm fallback name IDs out of expandable graph state, exposes `Engine.canExpand`, and guards both DetailPanel and GraphCanvas expansion through shared diagnostics.
+- v1.4 investigation found a remaining stale-engine race: `useUrlState` could restore graph data from an older `engine.exploreByMbid()` promise after the Zustand store had been updated to a newer engine. That left visible nodes paired with an empty or different internal engine graph, making expansion preflight treat every node as stale. React StrictMode can amplify this by double-running app initialization in development.
 
 ## Constraints
 
@@ -122,4 +125,4 @@ Anyone can type an artist name and instantly explore their relational neighborho
 | Expansion requires canonical identity or explicit non-expandable state | The engine's expansion contract accepts MBID graph nodes, but providers can surface similarity entries without MBIDs; the UI must not offer opaque expansion failure for expected identity gaps | ✓ Good |
 
 ---
-*Last updated: 2026-05-03 after milestone v1.3 execution*
+*Last updated: 2026-05-05 after milestone v1.4 execution*

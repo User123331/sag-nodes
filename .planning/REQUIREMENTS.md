@@ -3,6 +3,18 @@
 **Defined:** 2026-05-03
 **Core Value:** Anyone can type an artist name and instantly explore their relational neighborhood as a rich, interactive graph with cross-platform metadata depth.
 
+## v1.4 Requirements
+
+Requirements for Expansion Fluidity & Engine State Coherence milestone. This is a single-phase bug-fix milestone.
+
+### Expansion Fluidity
+
+- [x] **FLUID-01**: User can reload or open a shared graph URL and expand visible valid-MBID nodes without the graph being paired with a stale or empty engine instance.
+- [x] **FLUID-02**: URL/hash restore ignores results from superseded engine instances so old async responses cannot overwrite graph state for the current engine.
+- [x] **FLUID-03**: App-level default engine initialization is idempotent when an engine already exists, including React StrictMode development double effects.
+- [x] **FLUID-04**: User sees no generic `Expansion failed. Try again.` path for valid visible nodes caused by engine-instance mismatch.
+- [x] **FLUID-05**: Automated regression coverage proves stale URL restore results are ignored and existing detail-panel expansion diagnostics still pass.
+
 ## v1.3 Requirements
 
 Requirements for Expansion Reliability & Diagnostics milestone. Each maps to roadmap phases.
@@ -135,12 +147,12 @@ Deferred to future release. Tracked but not in current roadmap.
 
 ## Out of Scope
 
-Explicitly excluded for v1.3.
+Explicitly excluded for v1.4.
 
 | Feature | Reason |
 |---------|--------|
 | New paid APIs | Current product constraint is free-tier or no-key providers. |
-| Replacing the graph renderer | v1.3 should repair expansion identity/state behavior inside the current graph viewer. |
+| Replacing the graph renderer | v1.4 should repair expansion state coherence inside the current graph viewer. |
 | New backend service beyond local/proxy request stabilization | The immediate issue is expansion identity/state reliability in the current localhost/build setup. |
 | New provider integrations | Reliability of current providers takes priority over expanding surface area. |
 | SoundCharts API | $250/mo minimum, 1K trial only, wraps Spotify data -- not independent signal. |
@@ -167,6 +179,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-08 | Phase 17 | Complete |
 | EXP-09 | Phase 17 | Complete |
 | EXP-10 | Phase 17 | Complete |
+| FLUID-01 | Phase 18 | Complete |
+| FLUID-02 | Phase 18 | Complete |
+| FLUID-03 | Phase 18 | Complete |
+| FLUID-04 | Phase 18 | Complete |
+| FLUID-05 | Phase 18 | Complete |
 | REL-01 | Phase 11 | Complete |
 | REL-02 | Phase 11 | Complete |
 | REL-03 | Phase 12 | Complete |
@@ -205,6 +222,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ANIM-02 | Phase 9 | Complete |
 
 **Coverage:**
+- v1.4 requirements: 5 total
+- v1.4 complete: 5
+- v1.4 mapped to phases: 5
+- v1.4 unmapped: 0
 - v1.3 requirements: 10 total
 - v1.3 complete: 10
 - v1.3 mapped to phases: 10
@@ -215,4 +236,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-05-03*
-*Last updated: 2026-05-03 after milestone v1.3 execution*
+*Last updated: 2026-05-05 after milestone v1.4 execution*

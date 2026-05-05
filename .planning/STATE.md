@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3
-milestone_name: Expansion Reliability & Diagnostics
+milestone: v1.4
+milestone_name: Expansion Fluidity & Engine State Coherence
 status: complete
-stopped_at: Completed milestone v1.3; lifecycle audit recorded
-last_updated: "2026-05-03T05:01:30.000+07:00"
-last_activity: 2026-05-03 -- Completed v1.3 Expansion Reliability & Diagnostics
+stopped_at: Completed milestone v1.4 expansion engine state repair
+last_updated: "2026-05-05T16:25:00.000+07:00"
+last_activity: 2026-05-05 -- Completed v1.4 Expansion Fluidity & Engine State Coherence
 progress:
-  total_phases: 17
-  completed_phases: 17
-  total_plans: 31
-  completed_plans: 31
+  total_phases: 18
+  completed_phases: 18
+  total_plans: 32
+  completed_plans: 32
   percent: 100
 ---
 
@@ -18,25 +18,25 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-05-03)
+See: .planning/PROJECT.md (updated 2026-05-05)
 
 **Core value:** Anyone can type an artist name and instantly explore their relational neighborhood as a rich, interactive graph with cross-platform metadata depth.
-**Current focus:** v1.3 Expansion Reliability & Diagnostics complete
+**Current focus:** v1.4 Expansion Fluidity & Engine State Coherence complete
 
 ## Current Position
 
-Phase: 17 of 17 (Expansion Eligibility & Repair)
+Phase: 18 of 18 (Expansion Engine State Coherence)
 Plan: 1 of 1 in current phase
 Status: Complete
-Last activity: 2026-05-03 -- Completed v1.3 Expansion Reliability & Diagnostics
+Last activity: 2026-05-05 -- Completed stale URL restore / engine replacement race repair
 
-Progress: [██████████] 100% (31/31 plans)
+Progress: [██████████] 100% (32/32 plans)
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 31
+- Total plans completed: 32
 - Average duration: 7.3 min
 - Total execution time: ~2.9 hours
 
@@ -71,6 +71,8 @@ Recent decisions affecting current work:
 - [Phase 17]: `Engine.canExpand` exposes current graph membership for expansion preflight.
 - [Phase 17]: Last.fm/listenbrainz MBID-returning paths filter non-UUID IDs before graph insertion.
 - [Phase 17]: Graph replacement/reset clears selected, focused, and expanding node state to prevent stale expansion targets.
+- [Phase 18]: `useUrlState` must ignore URL restore results from any engine instance that is no longer current in the store.
+- [Phase 18]: App-level default `initEngine()` should be idempotent when an engine already exists so React StrictMode double effects do not replace a usable engine unnecessarily.
 
 ### Pending Todos
 
@@ -85,6 +87,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-03T05:01:30.000+07:00
-Stopped at: Completed milestone v1.3; lifecycle audit recorded
-Resume file: .planning/v1.3-MILESTONE-AUDIT.md
+Last session: 2026-05-05T16:25:00.000+07:00
+Stopped at: Completed milestone v1.4 expansion engine state repair
+Resume file: .planning/phases/18-expansion-engine-state-coherence/18-01-SUMMARY.md

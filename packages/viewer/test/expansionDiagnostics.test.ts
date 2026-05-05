@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Engine, ProviderError } from '@similar-artists-graph/engine';
 import {
   describeExpansionFailure,
   getExpansionEligibility,
   isValidMbid,
+  logExpansionFailure,
 } from '../src/utils/expansionDiagnostics.js';
 import type { ForceNode } from '../src/types/graph.js';
 
@@ -30,6 +31,11 @@ function makeEngine(canExpand = true): Engine {
 }
 
 describe('expansionDiagnostics', () => {
+  afterEach(() => {
+    delete window.__SAG_LAST_EXPANSION_FAILURE__;
+    vi.restoreAllMocks();
+  });
+
   it('validates canonical MusicBrainz IDs', () => {
     expect(isValidMbid(VALID_MBID)).toBe(true);
     expect(isValidMbid('Obscure Artist')).toBe(false);
@@ -101,6 +107,29 @@ describe('expansionDiagnostics', () => {
 
     expect(failure.kind).toBe('unexpected');
     expect(failure.message).toBe('Expansion stopped unexpectedly. Try again.');
+    expect(failure.diagnostics.exceptionName).toBe('Error');
     expect(failure.diagnostics.exceptionMessage).toBe('boom');
+    expect(failure.diagnostics.exceptionStack).toContain('boom');
+  });
+
+  it('stores the last expansion failure on window for reproducible browser diagnostics', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failure = describeExpansionFailure({
+      node: makeNode(),
+      engine: makeEngine(true),
+      source: 'graph-canvas',
+      exception: new TypeError('setMaxNodes is not a function'),
+    });
+
+    logExpansionFailure(failure);
+
+    expect(window.__SAG_LAST_EXPANSION_FAILURE__).toBe(failure);
+    expect(window.__SAG_LAST_EXPANSION_FAILURE__?.diagnostics).toMatchObject({
+      source: 'graph-canvas',
+      failureKind: 'unexpected',
+      exceptionName: 'TypeError',
+      exceptionMessage: 'setMaxNodes is not a function',
+    });
+    expect(warn).toHaveBeenCalledWith('[similar-artists-graph] Expansion failed', failure.diagnostics);
   });
 });

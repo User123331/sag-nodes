@@ -50,6 +50,8 @@ export function useUrlState(): void {
     if (depth !== undefined) setMaxDepth(depth);
 
     void engine.exploreByMbid(seed).then((result) => {
+      if (useGraphStore.getState().engine !== engine) return;
+
       if (!result.ok) {
         // Dynamic import to avoid bundling toast at module load time
         import('sonner').then(({ toast }) => {

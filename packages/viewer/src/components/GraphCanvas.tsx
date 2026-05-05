@@ -41,10 +41,9 @@ export function GraphCanvas() {
   );
 
   // UI state
-  const { selectedNode, isPanelOpen, expandingMbid, expansionStartTime, reheatCounter } = useGraphStore(
+  const { selectedNode, expandingMbid, expansionStartTime, reheatCounter } = useGraphStore(
     useShallow(s => ({
       selectedNode: s.selectedNode,
-      isPanelOpen: s.isPanelOpen,
       expandingMbid: s.expandingMbid,
       expansionStartTime: s.expansionStartTime,
       reheatCounter: s.reheatCounter,
@@ -52,13 +51,12 @@ export function GraphCanvas() {
   );
 
   // Control state
-  const { maxDepth, nodeLimit, enabledProviders, layoutMode, isSidebarExpanded, particlesEnabled } = useGraphStore(
+  const { maxDepth, nodeLimit, enabledProviders, layoutMode, particlesEnabled } = useGraphStore(
     useShallow(s => ({
       maxDepth: s.maxDepth,
       nodeLimit: s.nodeLimit,
       enabledProviders: s.enabledProviders,
       layoutMode: s.layoutMode,
-      isSidebarExpanded: s.isSidebarExpanded,
       particlesEnabled: s.particlesEnabled,
     }))
   );
@@ -178,14 +176,7 @@ export function GraphCanvas() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Canvas width accounts for side panels whenever graph data exists.
-  const leftSidebarWidth = seedMbid !== null
-    ? (isSidebarExpanded ? LEFT_PANEL_EXPANDED_WIDTH : LEFT_PANEL_COLLAPSED_WIDTH)
-    : 0;
-  const rightPanelWidth = seedMbid !== null
-    ? (isPanelOpen ? RIGHT_PANEL_EXPANDED_WIDTH : RIGHT_PANEL_MINIMIZED_WIDTH)
-    : 0;
-  const canvasWidth = windowWidth - leftSidebarWidth - rightPanelWidth;
+const canvasWidth = windowWidth;
 
   // Apply client-side filtering in order: providers -> depth -> nodeLimit
   const filteredGraphData = useMemo(() => {
